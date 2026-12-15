@@ -5,7 +5,7 @@
  * Mode "proxy"  : en production sans URL directe, passe par api/sheets.js (jeton côté serveur, mot de passe).
  * Mode "local"  : aucune URL configurée -> données factices persistées dans localStorage.
  *
- * Feuilles : Transactions, Categories, Budgets, Accounts, Assets (patrimoine), Valuations (historique des valeurs).
+ * Feuilles : Transactions, Categories, Budgets, Accounts, Patrimoine (un bien par ligne), Valorisations (historique des valeurs).
  * Toutes les méthodes renvoient des Promises.
  */
 import { getConfig, getPassword } from '../config';
@@ -16,8 +16,8 @@ export const SHEETS = {
   CATEGORIES: 'Categories',
   BUDGETS: 'Budgets',
   ACCOUNTS: 'Accounts',
-  ASSETS: 'Assets',
-  VALUATIONS: 'Valuations',
+  ASSETS: 'Patrimoine',
+  VALUATIONS: 'Valorisations',
 };
 
 const LOCAL_DB_KEY = 'mabourse-local-db';
@@ -117,7 +117,15 @@ async function unwrap(res) {
 function loadLocal() {
   try {
     const raw = localStorage.getItem(LOCAL_DB_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const db = JSON.parse(raw);
+      // Anciens noms des onglets du patrimoine
+      for (const [old, name] of [['Assets', SHEETS.ASSETS], ['Valuations', SHEETS.VALUATIONS]]) {
+        if (db[old] && !db[name]) db[name] = db[old];
+        delete db[old];
+      }
+      return db;
+    }
   } catch {
     /* ignore */
   }

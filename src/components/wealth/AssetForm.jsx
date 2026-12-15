@@ -172,7 +172,6 @@ export default function AssetForm({ open, onClose, initial, kind = 'property' })
               autoFocus
               value={form.name}
               onChange={set('name')}
-              placeholder={k === 'property' ? 'Appartement Agdal' : k === 'stock' ? 'Maroc Telecom' : 'Lingot 100 g'}
               className="input"
             />
           </Field>
@@ -180,28 +179,28 @@ export default function AssetForm({ open, onClose, initial, kind = 'property' })
           {k === 'property' && (
             <>
               <Field label="Ville / quartier">
-                <input value={form.location} onChange={set('location')} placeholder="Rabat" className="input" />
+                <input value={form.location} onChange={set('location')} className="input" />
               </Field>
               <Field label="Surface (m²)">
-                <input inputMode="decimal" value={form.quantity} onChange={set('quantity')} placeholder="95" className="input" />
+                <input inputMode="decimal" value={form.quantity} onChange={set('quantity')} className="input" />
               </Field>
               <Field label={`Prix d'achat (${currency})`} hint="Frais de notaire compris">
-                <input inputMode="decimal" value={form.cost} onChange={set('cost')} placeholder="1 200 000" className="input" />
+                <input inputMode="decimal" value={form.cost} onChange={set('cost')} className="input" />
               </Field>
               <Field label={`Valeur estimée (${currency})`} hint="Prix du marché aujourd'hui">
-                <input inputMode="decimal" value={form.price} onChange={set('price')} placeholder="1 350 000" className="input" />
+                <input inputMode="decimal" value={form.price} onChange={set('price')} className="input" />
               </Field>
               <Field label={`Crédit restant dû (${currency})`}>
-                <input inputMode="decimal" value={form.loan} onChange={set('loan')} placeholder="0" className="input" />
+                <input inputMode="decimal" value={form.loan} onChange={set('loan')} className="input" />
               </Field>
               <Field label="Date d'achat">
                 <input type="date" value={form.date} onChange={set('date')} className="input" />
               </Field>
               <Field label={`Loyer mensuel (${currency})`} hint="Vide si résidence principale">
-                <input inputMode="decimal" value={form.rent} onChange={set('rent')} placeholder="0" className="input" />
+                <input inputMode="decimal" value={form.rent} onChange={set('rent')} className="input" />
               </Field>
               <Field label={`Charges mensuelles (${currency})`} hint="Mensualité, syndic, taxes">
-                <input inputMode="decimal" value={form.charges} onChange={set('charges')} placeholder="0" className="input" />
+                <input inputMode="decimal" value={form.charges} onChange={set('charges')} className="input" />
               </Field>
             </>
           )}
@@ -209,16 +208,16 @@ export default function AssetForm({ open, onClose, initial, kind = 'property' })
           {k === 'stock' && (
             <>
               <Field label="Ticker">
-                <input value={form.symbol} onChange={set('symbol')} placeholder="IAM" className="input uppercase" />
+                <input value={form.symbol} onChange={set('symbol')} className="input uppercase" />
               </Field>
               <Field label="Nombre de titres">
-                <input inputMode="decimal" value={form.quantity} onChange={set('quantity')} placeholder="50" className="input" />
+                <input inputMode="decimal" value={form.quantity} onChange={set('quantity')} className="input" />
               </Field>
               <Field label={`Prix de revient unitaire (${currency})`} hint="PRU, frais compris">
-                <input inputMode="decimal" value={form.cost} onChange={set('cost')} placeholder="98,5" className="input" />
+                <input inputMode="decimal" value={form.cost} onChange={set('cost')} className="input" />
               </Field>
               <Field label={`Cours actuel (${currency})`}>
-                <input inputMode="decimal" value={form.price} onChange={set('price')} placeholder="104,2" className="input" />
+                <input inputMode="decimal" value={form.price} onChange={set('price')} className="input" />
               </Field>
               <Field label="Date d'achat" className="min-[420px]:col-span-2">
                 <input type="date" value={form.date} onChange={set('date')} className="input" />
@@ -246,17 +245,17 @@ export default function AssetForm({ open, onClose, initial, kind = 'property' })
                 </div>
               </div>
               <Field label="Poids (g)">
-                <input inputMode="decimal" value={form.quantity} onChange={set('quantity')} placeholder="100" className="input" />
+                <input inputMode="decimal" value={form.quantity} onChange={set('quantity')} className="input" />
               </Field>
               <Field label="Date d'achat">
                 <input type="date" value={form.date} onChange={set('date')} className="input" />
               </Field>
               <Field label={`Prix d'achat au gramme (${currency})`}>
-                <input inputMode="decimal" value={form.cost} onChange={set('cost')} placeholder="950" className="input" />
+                <input inputMode="decimal" value={form.cost} onChange={set('cost')} className="input" />
               </Field>
               <Field label={`Valeur au gramme (${currency})`}>
                 <div className="flex gap-2">
-                  <input inputMode="decimal" value={form.price} onChange={set('price')} placeholder="1 080" className="input min-w-0 flex-1" />
+                  <input inputMode="decimal" value={form.price} onChange={set('price')} className="input min-w-0 flex-1" />
                   <button type="button" onClick={useSpot} disabled={spotBusy} className="btn-ghost shrink-0 !px-3 text-xs" title="Remplir avec le cours du jour">
                     {spotBusy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} Cours
                   </button>

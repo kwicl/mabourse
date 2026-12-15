@@ -2,6 +2,14 @@ import { monthKey, todayISO } from './format';
 
 const num = (v) => Number(v) || 0;
 
+/**
+ * Dépense de consommation. Un investissement (t.invest, posé par FinanceContext : catégorie
+ * Investissement ou achat suivi dans le patrimoine) n'en est pas une : il est compté à part
+ * (`invested`) et reste une sortie d'argent pour le solde des comptes.
+ */
+export const isSpending = (t) => t.type === 'expense' && !t.invest;
+const isInvesting = (t) => t.type === 'expense' && Boolean(t.invest);
+
 /** Effet signé d'une transaction sur un compte donné (ou sur le total si accountId absent). */
 export function signedAmount(t, accountId) {
   const a = num(t.amount);
@@ -32,12 +40,14 @@ export function totalBalance(accounts, transactions, upToISO) {
 export function monthTotals(transactions, key) {
   let income = 0;
   let expense = 0;
+  let invested = 0;
   for (const t of transactions) {
     if (monthKey(t.date) !== key) continue;
     if (t.type === 'income') income += num(t.amount);
-    if (t.type === 'expense') expense += num(t.amount);
+    if (isSpending(t)) expense += num(t.amount);
+    if (isInvesting(t)) invested += num(t.amount);
   }
-  return { income, expense, net: income - expense };
+  return { income, expense, invested, net: income - expense };
 }
 
 export function shiftMonth(key, delta) {
@@ -70,12 +80,14 @@ export function balanceSeries(accounts, transactions, days = 30) {
 export function totalsBetween(transactions, fromISO, toISO) {
   let income = 0;
   let expense = 0;
+  let invested = 0;
   for (const t of transactions) {
     if (t.date < fromISO || t.date > toISO) continue;
     if (t.type === 'income') income += num(t.amount);
-    if (t.type === 'expense') expense += num(t.amount);
+    if (isSpending(t)) expense += num(t.amount);
+    if (isInvesting(t)) invested += num(t.amount);
   }
-  return { income, expense, net: income - expense };
+  return { income, expense, invested, net: income - expense };
 }
 
 /**
@@ -89,7 +101,7 @@ export function seriesBetween(accounts, transactions, fromISO, toISO) {
     if (t.date < fromISO || t.date > toISO) continue;
     byDay[t.date] ??= { income: 0, expense: 0, net: 0 };
     byDay[t.date].net += signedAmount(t);
-    if (t.type === 'income' || t.type === 'expense') byDay[t.date][t.type] += num(t.amount);
+    if (t.type === 'income' || isSpending(t)) byDay[t.date][t.type] += num(t.amount);
   }
   const r2 = (v) => Math.round(v * 100) / 100;
   const out = [];
@@ -123,7 +135,7 @@ const findCategory = (categories, id, type) =>
 export function byCategoryRange(transactions, categories, fromISO, toISO, type = 'expense') {
   const map = {};
   for (const t of transactions) {
-    if (t.type !== type || t.date < fromISO || t.date > toISO) continue;
+    if (t.type !== type || (type === 'expense' && t.invest) || t.date < fromISO || t.date > toISO) continue;
     map[t.categoryId] = (map[t.categoryId] || 0) + num(t.amount);
   }
   const total = Object.values(map).reduce((a, b) => a + b, 0);
@@ -139,7 +151,7 @@ export function byCategoryRange(transactions, categories, fromISO, toISO, type =
 export function byCategory(transactions, categories, key, type = 'expense') {
   const map = {};
   for (const t of transactions) {
-    if (t.type !== type || monthKey(t.date) !== key) continue;
+    if (t.type !== type || (type === 'expense' && t.invest) || monthKey(t.date) !== key) continue;
     map[t.categoryId] = (map[t.categoryId] || 0) + num(t.amount);
   }
   const total = Object.values(map).reduce((a, b) => a + b, 0);

@@ -56,7 +56,7 @@ export default function PeriodTimeline({ from, to, transactions, onChange }) {
   const shape = useMemo(() => {
     const day = new Array(N).fill(0);
     for (const t of transactions) {
-      if (t.type !== 'expense' || !t.date || t.date < start || t.date > end) continue;
+      if (t.type !== 'expense' || t.invest || !t.date || t.date < start || t.date > end) continue;
       day[diff(start, t.date)] += Number(t.amount) || 0;
     }
     const out = new Array(N);

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Eye, EyeOff, Scale, Wallet } from 'lucide-react';
+import { ArrowDownLeft, ArrowDownRight, ArrowUpRight, Eye, EyeOff, Scale, Wallet } from 'lucide-react';
 import Card from '../components/ui/Card';
 import KpiCard from '../components/KpiCard';
 import BalanceChart, { seriesColors } from '../components/charts/BalanceChart';
@@ -8,15 +8,13 @@ import { useChartTheme } from '../hooks/useChartTheme';
 import CategoryDonut from '../components/charts/CategoryDonut';
 import TransactionList from '../components/transactions/TransactionList';
 import BudgetBar from '../components/BudgetBar';
-import Segmented from '../components/ui/Segmented';
 import { useFinance } from '../context/FinanceContext';
 import { navigate } from '../hooks/useHashRoute';
 import { accountBalances, byCategory, byCategoryRange, seriesBetween, totalBalance, totalsBetween } from '../utils/stats';
 import { monthKey, pct, signedMoney, todayISO } from '../utils/format';
-import { PERIODS, rangeLabel } from '../utils/periods';
 import { usePeriod } from '../hooks/usePeriod';
 import Amount from '../components/ui/Amount';
-import PeriodTimeline from '../components/PeriodTimeline';
+import PeriodPicker from '../components/PeriodPicker';
 
 const change = (cur, prev) => (prev ? (cur - prev) / Math.abs(prev) : NaN);
 
@@ -29,7 +27,6 @@ const store = (k, v) => {
     /* stockage indisponible */
   }
 };
-const PRESETS = PERIODS.filter((p) => p.key !== 'custom').map((p) => ({ value: p.key, label: p.label, soft: p.key === 'today' }));
 
 const SERIES = [
   { key: 'balance', label: 'Solde' },
@@ -72,13 +69,7 @@ function SeriesToggle({ visible, onToggle, totals, masked = [], series = SERIES 
 
 export default function Dashboard({ onEdit }) {
   const { transactions, categories, accounts, budgets, categoryById } = useFinance();
-  const { periodKey, period, range: r, choosePeriod, chooseRange } = usePeriod(transactions);
-  // Saisie Du / Au : bascule en période personnalisée
-  const chooseDate = (field, value) => {
-    if (!value) return;
-    const next = { from: r.from, to: r.to, [field]: value };
-    chooseRange(next.from, next.to);
-  };
+  const { period, range: r } = usePeriod(transactions);
   // Solde, revenus et cash flow masqués par défaut (confidentialité) ; le choix est mémorisé sur l'appareil
   const [hidePrivate, setHidePrivate] = useState(() => {
     try {
@@ -96,7 +87,7 @@ export default function Dashboard({ onEdit }) {
     <button
       type="button"
       onClick={togglePrivate}
-      className="flex h-8 w-8 items-center justify-center rounded-full text-fg-muted transition-all duration-300 ease-out hover:bg-fg/10 hover:text-fg"
+      className="flex h-7 w-7 items-center justify-center rounded-full text-fg-muted transition-all duration-300 ease-out hover:bg-fg/10 hover:text-fg"
       aria-label={hidePrivate ? 'Afficher les montants' : 'Masquer les montants'}
       title={hidePrivate ? 'Afficher les montants' : 'Masquer les montants'}
     >
@@ -111,7 +102,6 @@ export default function Dashboard({ onEdit }) {
     });
 
   const m = monthKey(todayISO());
-  const days = Math.round((new Date(`${r.to}T12:00:00`) - new Date(`${r.from}T12:00:00`)) / 86400000) + 1;
   const s = useMemo(() => {
     const cur = totalsBetween(transactions, r.from, r.to);
     const prev = r.prevFrom ? totalsBetween(transactions, r.prevFrom, r.prevTo) : null;
@@ -145,79 +135,40 @@ export default function Dashboard({ onEdit }) {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Sélecteur de période global : préréglages + plage Du / Au + frise */}
-      <section className="glass animate-fade-up p-4 sm:p-5" aria-label="Période">
-      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
-          <Segmented value={periodKey} onChange={choosePeriod} options={PRESETS} />
-        </div>
-        <div
-          className={`grid grid-cols-1 gap-1 rounded-2xl border p-2 transition-all duration-300 ease-out min-[420px]:grid-cols-2 sm:flex sm:items-center sm:gap-2 sm:rounded-full sm:p-1 sm:pl-4 ${
-            periodKey === 'custom'
-              ? 'border-accent bg-fg/10 shadow-soft'
-              : 'border-line bg-fg/5'
-          }`}
-        >
-          <label className="flex min-w-0 items-center gap-2 pl-2 sm:pl-0">
-            <span className="label shrink-0">Du</span>
-            <input
-              type="date"
-              value={r.from}
-              max={r.to}
-              onChange={(e) => chooseDate('from', e.target.value)}
-              className="w-full min-w-0 rounded-full bg-transparent px-2 py-1.5 text-sm outline-none focus:bg-fg/10 sm:w-auto"
-              aria-label="Date de début"
-            />
-          </label>
-          <label className="flex min-w-0 items-center gap-2 pl-2 sm:pl-0">
-            <span className="label shrink-0">Au</span>
-            <input
-              type="date"
-              value={r.to}
-              min={r.from}
-              onChange={(e) => chooseDate('to', e.target.value)}
-              className="w-full min-w-0 rounded-full bg-transparent px-2 py-1.5 text-sm outline-none focus:bg-fg/10 sm:w-auto"
-              aria-label="Date de fin"
-            />
-          </label>
-        </div>
-      </div>
+      {/* Sélecteur de période global, partagé avec la page Opérations */}
+      <PeriodPicker />
 
-        <p key={`${r.from}-${r.to}`} className="tl-swap mt-4 text-sm text-fg-muted" aria-live="polite">
-          <strong className="font-semibold text-fg">{rangeLabel(r.from, r.to)}</strong>
-          {' · '}
-          {days} {days > 1 ? 'jours' : 'jour'}
-          {period.vs ? ` · ${period.vs}` : ''}
-        </p>
-        <PeriodTimeline from={r.from} to={r.to} transactions={transactions} onChange={chooseRange} />
-        <p className="mt-2 text-xs text-fg-muted">Tirez une poignée pour changer une borne, ou faites glisser la fenêtre éclairée pour la déplacer.</p>
-      </section>
-
-
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
         {/* Dépenses de la période mises en avant */}
-        <div className="glass glass-hover animate-fade-up relative col-span-2 min-w-0 overflow-hidden p-6 sm:p-8 xl:col-span-1">
+        <div className="glass glass-hover animate-fade-up relative col-span-2 min-w-0 overflow-hidden p-5 sm:col-span-3 sm:p-6 xl:col-span-1">
+          {/* Teinte propre aux dépenses : voile rouge + liseré, posés sur le verre du thème */}
           <div
-            className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full opacity-60 blur-3xl"
-            style={{ background: 'radial-gradient(circle, rgb(var(--accent) / 0.22), transparent 70%)' }}
+            className="pointer-events-none absolute inset-0 rounded-[inherit] border border-error/60"
+            style={{ background: 'linear-gradient(140deg, rgb(var(--error) / 0.45), rgb(var(--error) / 0.2) 55%, rgb(var(--error) / 0.08))' }}
+          />
+          <div
+            className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full opacity-70 blur-3xl"
+            style={{ background: 'radial-gradient(circle, rgb(var(--error) / 0.3), transparent 70%)' }}
           />
           <div className="relative flex items-center justify-between gap-2">
             <span className="label">Dépenses · {period.label}</span>
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-error/10 text-error">
+            <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-error/15 text-error">
               <ArrowUpRight size={16} strokeWidth={1.8} />
             </span>
           </div>
-          <div className="serif relative mt-5 whitespace-nowrap text-[36px] leading-[0.95] sm:text-[52px] xl:text-[42px] 2xl:text-[54px]">
+          <div className="serif relative mt-4 whitespace-nowrap text-[32px] leading-[0.95] sm:text-[44px] xl:text-[38px] 2xl:text-[46px]">
             <Amount value={s.cur.expense} animate />
           </div>
           <div className="relative mt-3 flex flex-wrap items-center gap-1.5 text-[13px]">
             {Number.isFinite(trend('expense')) ? (
               <>
+                {/* Dépenses en hausse : rouge ; en baisse : vert */}
                 <span
-                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                    trend('expense') <= 0 ? 'bg-success/10 text-success' : 'bg-error/10 text-error'
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[15px] font-bold leading-none ${
+                    trend('expense') <= 0 ? 'bg-success/15 text-success' : 'bg-error/15 text-error'
                   }`}
                 >
+                  {trend('expense') > 0 ? <ArrowUpRight size={15} strokeWidth={2.5} /> : <ArrowDownRight size={15} strokeWidth={2.5} />}
                   {pct(trend('expense'))}
                 </span>
                 <span className="text-fg-muted">{period.vs}</span>
@@ -226,7 +177,7 @@ export default function Dashboard({ onEdit }) {
               <span className="text-fg-muted">{period.label}</span>
             )}
           </div>
-          <div className="relative mt-5 flex flex-wrap gap-2">
+          <div className="relative mt-4 flex flex-wrap gap-2">
             {s.rangeCats.slice(0, 3).map((c) => (
               <div key={c.id} className="chip !py-1 !text-xs">
                 <span className="h-1.5 w-1.5 rounded-full" style={{ background: c.color }} />
@@ -271,9 +222,30 @@ export default function Dashboard({ onEdit }) {
           hidden={hidePrivate}
           action={eyeButton}
           delay={120}
-          className="col-span-2 xl:col-span-1"
+          className="col-span-2 sm:col-span-1"
         />
       </div>
+
+      {/* Évolution du solde : au-dessus des dépenses quotidiennes */}
+      <Card
+        title="Évolution du solde"
+        subtitle={
+          <span>
+            {/* Variation du solde = cash flow : masquée avec les montants privés */}
+            {hidePrivate ? (
+              <span>••••••</span>
+            ) : (
+              <span className={s.delta >= 0 ? 'text-success' : 'text-error'}>{signedMoney(s.delta)}</span>
+            )}{' '}
+            · {chartLabel}
+          </span>
+        }
+      >
+        <div className="-mt-1 mb-4">
+          <SeriesToggle visible={visible} onToggle={toggleSeries} totals={s.totals} masked={hidePrivate ? PRIVATE_SERIES : []} />
+        </div>
+        <BalanceChart data={s.series} visible={visible} masked={hidePrivate ? PRIVATE_SERIES : []} height={300} />
+      </Card>
 
       <Card
         title="Dépenses quotidiennes"
@@ -294,52 +266,29 @@ export default function Dashboard({ onEdit }) {
         <TransactionList transactions={s.recent} onSelect={onEdit} />
       </Card>
 
-      {/* Graphiques détaillés : en bas du tableau de bord */}
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <Card
-          title="Évolution du solde"
-          subtitle={
-            <span>
-              {/* Variation du solde = cash flow : masquée avec les montants privés */}
-              {hidePrivate ? (
-                <span>••••••</span>
-              ) : (
-                <span className={s.delta >= 0 ? 'text-success' : 'text-error'}>{signedMoney(s.delta)}</span>
-              )}{' '}
-              · {chartLabel}
-            </span>
-          }
-        >
-          <div className="-mt-1 mb-4">
-            <SeriesToggle visible={visible} onToggle={toggleSeries} totals={s.totals} masked={hidePrivate ? PRIVATE_SERIES : []} />
-          </div>
-          <BalanceChart data={s.series} visible={visible} masked={hidePrivate ? PRIVATE_SERIES : []} height={300} />
-        </Card>
-
-        <Card title="Top catégories" subtitle={`Dépenses · ${period.label}`}>
-          <CategoryDonut data={s.rangeCats} showLegend={false} height={200} limit={5} />
-          <ul className="mt-5 flex flex-col gap-1">
-            {s.rangeCats.slice(0, 5).map((c) => (
-              <li key={c.id} className="rounded-lg px-2 py-1.5 text-sm transition-colors duration-300 hover:bg-fg/10">
-                <div className="flex items-center gap-3">
-                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: c.color }} />
-                  <span className="min-w-0 flex-1 truncate text-fg">{c.name}</span>
-                  <span className="serif text-[15px]"><Amount value={c.value} animate /></span>
-                  <span className="num w-11 shrink-0 text-right text-xs font-medium text-fg-muted">
-                    {(c.share * 100).toFixed(c.share < 0.1 ? 1 : 0)} %
-                  </span>
-                </div>
-                <div className="ml-5 mt-1.5 h-1 overflow-hidden rounded-full bg-fg/10">
-                  <div
-                    className="h-full rounded-full transition-[width] duration-700 ease-out"
-                    style={{ width: `${c.share * 100}%`, background: c.color, opacity: 0.85 }}
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </div>
+      <Card title="Top catégories" subtitle={`Dépenses · ${period.label}`}>
+        <CategoryDonut data={s.rangeCats} showLegend={false} height={200} limit={5} />
+        <ul className="mt-5 flex flex-col gap-1">
+          {s.rangeCats.slice(0, 5).map((c) => (
+            <li key={c.id} className="rounded-lg px-2 py-1.5 text-sm transition-colors duration-300 hover:bg-fg/10">
+              <div className="flex items-center gap-3">
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: c.color }} />
+                <span className="min-w-0 flex-1 truncate text-fg">{c.name}</span>
+                <span className="serif text-[15px]"><Amount value={c.value} animate /></span>
+                <span className="num w-11 shrink-0 text-right text-xs font-medium text-fg-muted">
+                  {(c.share * 100).toFixed(c.share < 0.1 ? 1 : 0)} %
+                </span>
+              </div>
+              <div className="ml-5 mt-1.5 h-1 overflow-hidden rounded-full bg-fg/10">
+                <div
+                  className="h-full rounded-full transition-[width] duration-700 ease-out"
+                  style={{ width: `${c.share * 100}%`, background: c.color, opacity: 0.85 }}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Card>
 
 
       {/* Budgets : tout en bas */}

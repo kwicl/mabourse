@@ -97,6 +97,39 @@ function clack(c, out, t, { freq = 2600, q = 3, gain = 0.5, dur = 0.035 } = {}) 
   src.stop(t + dur + 0.01);
 }
 
+/**
+ * Touche de caisse ancienne : longue course qui finit en butée (choc sourd), clac du levier,
+ * puis petit ressort métallique qui vibre au retour.
+ */
+function keyStroke(c, out, t, pitch = 1) {
+  // Butée de la touche : choc grave et bref
+  const o = c.createOscillator();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(210 * pitch, t);
+  o.frequency.exponentialRampToValueAtTime(70, t + 0.07);
+  const og = c.createGain();
+  og.gain.setValueAtTime(0.0001, t);
+  og.gain.exponentialRampToValueAtTime(0.4, t + 0.004);
+  og.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+  o.connect(og).connect(out);
+  o.start(t);
+  o.stop(t + 0.1);
+  // Clac du levier, en deux temps (enfoncement puis verrou)
+  clack(c, out, t, { freq: 1700 * pitch, q: 2.5, gain: 0.5, dur: 0.045 });
+  clack(c, out, t + 0.028, { freq: 3100 * pitch, q: 4, gain: 0.3, dur: 0.025 });
+  // Ressort de rappel
+  const sp = c.createOscillator();
+  sp.type = 'sine';
+  sp.frequency.value = 1850 * pitch;
+  const sg = c.createGain();
+  sg.gain.setValueAtTime(0.0001, t + 0.03);
+  sg.gain.exponentialRampToValueAtTime(0.05, t + 0.036);
+  sg.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+  sp.connect(sg).connect(out);
+  sp.start(t + 0.03);
+  sp.stop(t + 0.22);
+}
+
 /** Cloche « ding » : partiels inharmoniques à décroissance exponentielle. */
 function bell(c, out, t) {
   const base = 2093;
@@ -168,7 +201,11 @@ export function ringRegister() {
     const makeup = c.createGain();
     makeup.gain.value = 7;
     out.connect(comp).connect(makeup).connect(c.destination);
-    const t0 = c.currentTime + 0.02;
+    // Deux frappes de touches de caisse ancienne, puis la caisse d'origine
+    const k0 = c.currentTime + 0.02;
+    keyStroke(c, out, k0, 1);
+    keyStroke(c, out, k0 + 0.24, 0.92);
+    const t0 = k0 + 0.5;
     // Frappe des touches
     [0, 0.09, 0.17].forEach((dt, i) => clack(c, out, t0 + dt, { freq: 2300 + i * 250, gain: 0.55 }));
     // Manivelle à cliquet

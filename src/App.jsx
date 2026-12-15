@@ -28,7 +28,8 @@ export default function App() {
   const { status, error, online, pending, remote } = useFinance();
   const [form, setForm] = useState({ open: false, initial: null });
 
-  const openAdd = useCallback(() => setForm({ open: true, initial: null }), []);
+  // `preset` : { invest: true } depuis Patrimoine › Investissements (un clic de bouton passe un événement, ignoré)
+  const openAdd = useCallback((preset) => setForm({ open: true, initial: null, preset: preset?.invest ? preset : null }), []);
   const openEdit = useCallback((t) => setForm({ open: true, initial: t }), []);
   const close = useCallback(() => setForm((f) => ({ ...f, open: false })), []);
 
@@ -79,13 +80,13 @@ export default function App() {
             <button onClick={() => navigate('settings')} className="btn-primary mt-4">Vérifier les réglages</button>
           </div>
         )}
-        {status === 'ready' && <Page key={route} onEdit={openEdit} />}
+        {status === 'ready' && <Page key={route} onEdit={openEdit} onAdd={openAdd} />}
         {status === 'error' && route === 'settings' && <div className="mt-5"><Settings /></div>}
       </main>
 
       {status === 'ready' && <SpentBanner />}
       <MobileNav route={route} onAdd={openAdd} />
-      <TransactionForm open={form.open} initial={form.initial} onClose={close} />
+      <TransactionForm open={form.open} initial={form.initial} preset={form.preset} onClose={close} />
     </div>
   );
 }

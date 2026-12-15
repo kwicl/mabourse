@@ -5,14 +5,17 @@ import Segmented from '../components/ui/Segmented';
 import TransactionList from '../components/transactions/TransactionList';
 import { useFinance } from '../context/FinanceContext';
 import Amount from '../components/ui/Amount';
+import PeriodPicker from '../components/PeriodPicker';
+import { usePeriod } from '../hooks/usePeriod';
 
 export default function Transactions({ onEdit }) {
   const { transactions, categories, accounts } = useFinance();
+  // Période commune avec l'accueil (préréglages, Du / Au, frise)
+  const { range } = usePeriod(transactions);
+  const { from, to } = range;
   const [type, setType] = useState('all');
   const [cat, setCat] = useState('');
   const [acc, setAcc] = useState('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
   const [q, setQ] = useState('');
 
   const filtered = useMemo(() => {
@@ -21,8 +24,7 @@ export default function Transactions({ onEdit }) {
       .filter((t) => type === 'all' || t.type === type)
       .filter((t) => !cat || `${t.type}:${t.categoryId}` === cat)
       .filter((t) => !acc || t.accountId === acc || t.toAccountId === acc)
-      .filter((t) => !from || t.date >= from)
-      .filter((t) => !to || t.date <= to)
+      .filter((t) => t.date >= from && t.date <= to)
       .filter((t) => !needle || String(t.note).toLowerCase().includes(needle))
       .sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt).localeCompare(String(a.createdAt)));
   }, [transactions, type, cat, acc, from, to, q]);
@@ -30,19 +32,18 @@ export default function Transactions({ onEdit }) {
   const totals = filtered.reduce(
     (s, t) => {
       if (t.type === 'income') s.income += Number(t.amount);
-      if (t.type === 'expense') s.expense += Number(t.amount);
+      if (t.type === 'expense' && !t.invest) s.expense += Number(t.amount);
+      if (t.type === 'expense' && t.invest) s.invested += Number(t.amount);
       return s;
     },
-    { income: 0, expense: 0 },
+    { income: 0, expense: 0, invested: 0 },
   );
 
-  const hasFilters = type !== 'all' || cat || acc || from || to || q;
+  const hasFilters = type !== 'all' || cat || acc || q;
   const reset = () => {
     setType('all');
     setCat('');
     setAcc('');
-    setFrom('');
-    setTo('');
     setQ('');
   };
 
@@ -50,6 +51,8 @@ export default function Transactions({ onEdit }) {
 
   return (
     <div className="flex flex-col gap-5">
+      <PeriodPicker />
+
       <Card>
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -69,7 +72,7 @@ export default function Transactions({ onEdit }) {
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher une note" className="input !py-2.5 !pl-10" />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3">
             <select value={cat} onChange={(e) => setCat(e.target.value)} className="input !py-2.5">
               <option value="">Toutes catégories</option>
               {categories.map((c) => (
@@ -85,13 +88,16 @@ export default function Transactions({ onEdit }) {
                 <option key={a.id} value={a.id}>{a.name}</option>
               ))}
             </select>
-            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="input !py-2.5" aria-label="Du" />
-            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="input !py-2.5" aria-label="Au" />
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
             <span className="text-fg-muted">{filtered.length} opérations</span>
             <span className="num text-success">+<Amount value={totals.income} /></span>
             <span className="num text-error">−<Amount value={totals.expense} /></span>
+            {totals.invested > 0 && (
+              <span className="num text-accent" title="Investissements : hors dépenses">
+                Investi <Amount value={totals.invested} />
+              </span>
+            )}
             {hasFilters && (
               <button onClick={reset} className="btn-ghost ml-auto !py-1 text-xs">
                 <X size={14} /> Réinitialiser

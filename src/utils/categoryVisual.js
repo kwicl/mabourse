@@ -18,7 +18,6 @@ const RULES = [
   [/electro/, 'Refrigerator', '#06B6D4'],
   [/\bit-|techno|informatique/, 'Laptop', '#6366F1'],
   [/deplacement|transport|carburant|essence/, 'Car', '#3B82F6'],
-  [/villa-camelia/, 'Trees', '#14B8A6'],
   [/villa/, 'House', '#10B981'],
   [/appart.*kenitra/, 'Building2', '#8B5CF6'],
   [/appart.*casa/, 'Building', '#A855F7'],

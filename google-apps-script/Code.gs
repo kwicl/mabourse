@@ -5,8 +5,8 @@
  *  1. Créer un Google Sheet vide.
  *  2. Extensions > Apps Script, coller ce fichier dans Code.gs.
  *  3. Exécuter une fois la fonction setup() (autoriser l'accès) : crée les feuilles
- *     Transactions, Categories, Budgets, Accounts, Assets, Valuations avec leurs en-têtes et des catégories par défaut.
- *     (Assets / Valuations sont aussi créées automatiquement au premier accès.)
+ *     Transactions, Categories, Budgets, Accounts, Patrimoine, Valorisations avec leurs en-têtes et des catégories par défaut.
+ *     (Patrimoine / Valorisations sont aussi créées automatiquement au premier accès.)
  *  4. Paramètres du projet > Propriétés du script : ajouter API_TOKEN = <un secret long>.
  *  5. Déployer > Nouveau déploiement > Type "Application Web"
  *       - Exécuter en tant que : Moi
@@ -29,11 +29,18 @@ var SCHEMA = {
   Categories: ['id', 'name', 'type', 'icon', 'color'],
   Budgets: ['id', 'categoryId', 'amount'],
   Accounts: ['id', 'name', 'type', 'initialBalance', 'color'],
-  // Patrimoine : immobilier (kind=property), bourse (kind=stock), or (kind=gold). Voir src/utils/wealth.js
-  Assets: ['id', 'kind', 'subtype', 'name', 'symbol', 'quantity', 'cost', 'price', 'date', 'loan', 'rent', 'charges', 'location', 'note', 'updatedAt'],
-  // Valeur d'un actif à une date (une ligne par actif et par jour : id = assetId-date)
-  Valuations: ['id', 'assetId', 'date', 'value'],
+  // Patrimoine : immobilier (kind=property), bourse (kind=stock), or (kind=gold), un bien par ligne.
+  // Un achat saisi comme dépense d'investissement a pour id « inv-<id de l'opération> ». Voir src/utils/wealth.js
+  Patrimoine: ['id', 'kind', 'subtype', 'name', 'symbol', 'quantity', 'cost', 'price', 'date', 'loan', 'rent', 'charges', 'location', 'note', 'updatedAt'],
+  // Valeur d'un bien à une date (une ligne par bien et par jour : id = assetId-date)
+  Valorisations: ['id', 'assetId', 'date', 'value'],
 };
+
+// Anciens noms des onglets du patrimoine : acceptés et renommés à la volée
+var LEGACY = { Assets: 'Patrimoine', Valuations: 'Valorisations' };
+function sheetName_(name) {
+  return LEGACY[name] || name;
+}
 
 var NUMERIC = { amount: true, initialBalance: true, quantity: true, cost: true, price: true, loan: true, rent: true, charges: true, value: true };
 
@@ -227,7 +234,7 @@ function doGet(e) {
   return handle_(function () {
     var p = e.parameter || {};
     checkToken_(p.token);
-    if (p.action === 'list') return readSheet_(p.sheet);
+    if (p.action === 'list') return readSheet_(sheetName_(p.sheet));
     // 'all' par défaut
     var out = {};
     Object.keys(SCHEMA).forEach(function (name) { out[name] = readSheet_(name); });
@@ -239,6 +246,7 @@ function doPost(e) {
   return handle_(function () {
     var body = JSON.parse(e.postData.contents || '{}');
     checkToken_(body.token);
+    if (body.sheet) body.sheet = sheetName_(body.sheet);
     var lock = LockService.getScriptLock();
     lock.waitLock(10000);
     try {
@@ -262,6 +270,12 @@ function sheet_(name) {
   if (!SCHEMA[name]) throw new Error('Feuille inconnue : ' + name);
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sh = ss.getSheetByName(name);
+  if (!sh) {
+    // Onglet créé sous son ancien nom : simplement renommé
+    Object.keys(LEGACY).forEach(function (old) {
+      if (!sh && LEGACY[old] === name && ss.getSheetByName(old)) sh = ss.getSheetByName(old).setName(name);
+    });
+  }
   if (!sh) {
     // Nouvelle feuille ajoutée au schéma : créée à la volée avec ses en-têtes
     sh = ss.insertSheet(name);

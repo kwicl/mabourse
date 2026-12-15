@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Plus, Trash2, X } from 'lucide-react';
+import { Check, Landmark, Plus, Trash2, X } from 'lucide-react';
 import Modal from '../ui/Modal';
 import Segmented from '../ui/Segmented';
 import CategoryIcon from '../ui/CategoryIcon';
@@ -8,6 +8,9 @@ import { todayISO } from '../../utils/format';
 import { getConfig } from '../../config';
 import { buildCategory } from '../../utils/categoryStyle';
 import { armCash, ringRegister } from '../../utils/cashRegister';
+import { uid } from '../../services/sheetService';
+import { CARATS, investedOf, isValued, valuationOf, valueOf } from '../../utils/wealth';
+import { NATURES, guessNature, investmentAsset, isInvestmentCategory, linkedAsset, natureOf } from '../../utils/investments';
 
 const TYPES = [
   { value: 'expense', label: 'Dépense' },
@@ -25,9 +28,23 @@ const blank = (accounts) => ({
   note: '',
 });
 
+// Volet « investissement » d'une dépense : crée / met à jour un actif du patrimoine relié
+const blankInv = { on: false, nature: 'terrain', name: '', quantity: '', real: '', carat: '24' };
+const invFromAsset = (a) => ({
+  on: true,
+  nature: natureOf(a),
+  name: a.name ?? '',
+  quantity: a.quantity ? String(a.quantity) : '',
+  real: isValued(a) ? String(Math.round(valueOf(a) * 100) / 100) : '',
+  carat: String(a.symbol || 24),
+});
+
 /** Formulaire d'ajout / édition rapide (modal). `initial` = transaction existante ou null. */
-export default function TransactionForm({ open, onClose, initial }) {
-  const { categories, accounts, tx, categoriesApi } = useFinance();
+export default function TransactionForm({ open, onClose, initial, preset = null }) {
+  const { categories, accounts, tx, categoriesApi, assets, assetsApi, valuations, valuationsApi } = useFinance();
+  const [inv, setInv] = useState(blankInv);
+  const setI = (k) => (v) => setInv((i) => ({ ...i, [k]: v?.target ? v.target.value : v }));
+  const linked = initial ? linkedAsset(assets, initial.id) : undefined;
   const [form, setForm] = useState(() => blank(accounts));
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
@@ -38,12 +55,25 @@ export default function TransactionForm({ open, onClose, initial }) {
   const wasOpen = useRef(false);
   useEffect(() => {
     if (open && !wasOpen.current) {
-      setForm(initial ? { ...blank(accounts), ...initial, amount: String(initial.amount) } : blank(accounts));
+      const investCatId = preset?.invest ? categories.find((c) => c.type === 'expense' && isInvestmentCategory(c))?.id ?? '' : '';
+      setForm(initial ? { ...blank(accounts), ...initial, amount: String(initial.amount) } : { ...blank(accounts), categoryId: investCatId });
       setErr('');
       setNewCat(null);
+      const asset = initial ? linkedAsset(assets, initial.id) : undefined;
+      const cat = initial ? categories.find((c) => c.id === initial.categoryId && c.type === initial.type) : null;
+      setInv(
+        asset
+          ? invFromAsset(asset)
+          : {
+              ...blankInv,
+              on: Boolean(preset?.invest || (initial?.type === 'expense' && isInvestmentCategory(cat))),
+              nature: guessNature(`${initial?.note ?? ''} ${cat?.name ?? ''}`),
+              name: initial?.note && initial.note !== cat?.name ? initial.note : '',
+            },
+      );
     }
     wasOpen.current = open;
-  }, [open, initial, accounts]);
+  }, [open, initial, accounts, assets, categories, preset]);
 
   // Comptes chargés après l'ouverture : compléter sans toucher au reste
   useEffect(() => {
@@ -56,6 +86,50 @@ export default function TransactionForm({ open, onClose, initial }) {
   }, [open, accounts]);
 
   const cats = useMemo(() => categories.filter((c) => c.type === form.type), [categories, form.type]);
+  const investCat = cats.find(isInvestmentCategory);
+  const investing = form.type === 'expense' && inv.on;
+  const nature = NATURES.find((x) => x.id === inv.nature) ?? NATURES[0];
+
+  // Activer l'investissement range l'opération dans la catégorie Investissement
+  const toggleInvest = () => {
+    const on = !inv.on;
+    if (on && investCat && !isInvestmentCategory(cats.find((c) => c.id === form.categoryId))) {
+      setForm((f) => ({ ...f, categoryId: investCat.id }));
+    }
+    setInv((i) => ({ ...i, on }));
+  };
+
+  /** Actif du patrimoine : créé, mis à jour ou retiré selon le volet investissement. */
+  async function syncInvestment(txId, row) {
+    const previous = linkedAsset(assets, txId);
+    if (!investing || row.type !== 'expense') {
+      if (!previous) return;
+      if (!window.confirm(`Retirer aussi « ${previous.name} » du patrimoine ?`)) return;
+      await removeAsset(previous);
+      return;
+    }
+    const asset = investmentAsset({
+      txId,
+      nature: inv.nature,
+      name: inv.name,
+      amount: row.amount,
+      quantity: inv.quantity,
+      real: inv.real,
+      carat: inv.carat,
+      date: row.date,
+      previous,
+    });
+    if (previous) await assetsApi.update(asset.id, asset);
+    else await assetsApi.add(asset);
+    // Historique : prix d'achat à la date d'achat, puis valorisation réelle du jour si saisie
+    await valuationsApi.add({ id: `${asset.id}-${row.date}`, assetId: asset.id, date: row.date, value: investedOf(asset) });
+    if (isValued(asset)) await valuationsApi.add(valuationOf(asset));
+  }
+
+  async function removeAsset(asset) {
+    await assetsApi.remove(asset.id);
+    for (const v of valuations.filter((x) => x.assetId === asset.id)) await valuationsApi.remove(v.id);
+  }
 
   // Nouvelle catégorie saisie à la main : enregistrée dans la feuille Categories, puis sélectionnée
   async function addCategory() {
@@ -79,25 +153,41 @@ export default function TransactionForm({ open, onClose, initial }) {
     e.preventDefault();
     const amount = Number(String(form.amount).replace(',', '.'));
     if (!(amount > 0)) return setErr('Montant invalide.');
-    if (form.type !== 'transfer' && !form.categoryId) return setErr('Choisissez une catégorie.');
+    let categoryId = form.categoryId;
+    if (investing && !categoryId) {
+      // Pas encore de catégorie Investissement : elle est créée
+      if (investCat) categoryId = investCat.id;
+      else {
+        const cat = buildCategory('Investissement', 'expense', categories);
+        try {
+          await categoriesApi.add(cat);
+        } catch (e2) {
+          return setErr(e2.message);
+        }
+        categoryId = cat.id;
+      }
+    }
+    if (form.type !== 'transfer' && !categoryId) return setErr('Choisissez une catégorie.');
     if (form.type === 'transfer' && form.accountId === form.toAccountId) return setErr('Comptes source et destination identiques.');
 
     const row = {
       type: form.type,
       amount,
       date: form.date,
-      categoryId: form.type === 'transfer' ? '' : form.categoryId,
+      categoryId: form.type === 'transfer' ? '' : categoryId,
       accountId: form.accountId,
       toAccountId: form.type === 'transfer' ? form.toAccountId : '',
       // Note vide : reprend le nom de la catégorie
-      note: form.note.trim() || (form.type === 'transfer' ? '' : cats.find((c) => c.id === form.categoryId)?.name ?? ''),
+      note: form.note.trim() || (investing && inv.name.trim()) || (form.type === 'transfer' ? '' : cats.find((c) => c.id === categoryId)?.name ?? ''),
     };
     setSaving(true);
     // Caisse ancienne : audio débloqué pendant le geste, montants armés pour défiler
     armCash();
     try {
-      if (initial) await tx.update(initial.id, row);
-      else await tx.add(row);
+      const txId = initial?.id ?? uid();
+      if (initial) await tx.update(txId, row);
+      else await tx.add({ id: txId, ...row });
+      await syncInvestment(txId, row);
       ringRegister();
       onClose();
     } catch (e2) {
@@ -108,10 +198,14 @@ export default function TransactionForm({ open, onClose, initial }) {
   }
 
   async function del() {
-    if (!window.confirm('Supprimer définitivement cette opération ?')) return;
+    const msg = linked
+      ? `Supprimer définitivement cette opération et « ${linked.name} » du patrimoine ?`
+      : 'Supprimer définitivement cette opération ?';
+    if (!window.confirm(msg)) return;
     setSaving(true);
     try {
       await tx.remove(initial.id);
+      if (linked) await removeAsset(linked);
       onClose();
     } catch (e) {
       setErr(e.message);
@@ -218,6 +312,75 @@ export default function TransactionForm({ open, onClose, initial }) {
             )}
           </div>
         ) : null}
+
+        {form.type === 'expense' && (
+          <div className={`rounded-2xl border p-3 transition ${investing ? 'border-accent bg-accent/10' : 'border-line'}`}>
+            <button type="button" onClick={toggleInvest} aria-pressed={investing} className="flex w-full items-center gap-3 text-left">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent">
+                <Landmark size={17} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[14px] font-medium">C'est un investissement</span>
+                <span className="block text-[12px] text-fg-muted">Terrain, immeuble, or, actions : suivi dans Patrimoine</span>
+              </span>
+              <span className={`relative h-6 w-10 shrink-0 rounded-full transition ${investing ? 'bg-accent' : 'bg-fg/20'}`}>
+                <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${investing ? 'left-[18px]' : 'left-0.5'}`} />
+              </span>
+            </button>
+
+            {investing && (
+              <div className="mt-4 flex flex-col gap-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {NATURES.map((x) => (
+                    <button
+                      type="button"
+                      key={x.id}
+                      onClick={() => setI('nature')(x.id)}
+                      className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                        inv.nature === x.id ? 'bg-accent text-on-accent' : 'bg-fg/10 text-fg-muted hover:text-fg'
+                      }`}
+                    >
+                      {x.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+                  <label className="flex min-w-0 flex-col gap-1.5 min-[420px]:col-span-2">
+                    <span className="label">Nom</span>
+                    <input value={inv.name} onChange={setI('name')} className="input" />
+                  </label>
+                  <label className="flex min-w-0 flex-col gap-1.5">
+                    <span className="label">{nature.kind === 'gold' ? 'Poids (g)' : nature.kind === 'stock' ? 'Nombre de titres' : 'Surface (m²)'}</span>
+                    <input inputMode="decimal" value={inv.quantity} onChange={setI('quantity')} placeholder="Facultatif" className="input" />
+                  </label>
+                  <label className="flex min-w-0 flex-col gap-1.5">
+                    <span className="label">Valorisation réelle ({getConfig().currency})</span>
+                    <input inputMode="decimal" value={inv.real} onChange={setI('real')} placeholder="= prix d'achat" className="input" />
+                  </label>
+                  {nature.kind === 'gold' && (
+                    <div className="flex gap-1.5 min-[420px]:col-span-2">
+                      {CARATS.map((c) => (
+                        <button
+                          type="button"
+                          key={c}
+                          onClick={() => setI('carat')(String(c))}
+                          className={`flex-1 rounded-xl py-2 text-sm font-semibold transition ${
+                            inv.carat === String(c) ? 'bg-accent text-on-accent' : 'bg-fg/10 text-fg-muted hover:text-fg'
+                          }`}
+                        >
+                          {c} k
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <p className="text-[12px] text-fg-muted">
+                  Valorisé à son prix d'achat tant qu'aucune valorisation réelle n'est saisie. Modifiable ensuite dans Patrimoine › Investissements.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
           <label className="flex min-w-0 flex-col gap-1.5">

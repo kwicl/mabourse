@@ -1,7 +1,7 @@
 /**
- * Patrimoine : immobilier, bourse et or (feuille Assets) + historique des valeurs (feuille Valuations).
+ * Patrimoine : immobilier, bourse et or (onglet Patrimoine) + historique des valeurs (onglet Valorisations).
  *
- * Une ligne Assets, selon `kind` :
+ * Une ligne Patrimoine, selon `kind` :
  *  - property : quantity = surface (m²), cost = prix d'achat total (frais compris), price = valeur
  *               estimée actuelle, loan = capital restant dû, rent = loyer mensuel,
  *               charges = charges mensuelles (mensualité de crédit, syndic, taxes…), location = ville.
@@ -51,7 +51,10 @@ export const subtypeLabel = (a) => KINDS[a.kind]?.subtypes.find((s) => s.id === 
 
 const n = (v) => Number(v) || 0;
 
-export const valueOf = (a) => (a.kind === 'property' ? n(a.price) : n(a.quantity) * n(a.price));
+/** true si une valorisation réelle est saisie ; sinon l'actif vaut son prix d'achat. */
+export const isValued = (a) => n(a.price) > 0;
+const unitValue = (a) => (isValued(a) ? n(a.price) : n(a.cost));
+export const valueOf = (a) => (a.kind === 'property' ? unitValue(a) : n(a.quantity) * unitValue(a));
 export const investedOf = (a) => (a.kind === 'property' ? n(a.cost) : n(a.quantity) * n(a.cost));
 export const debtOf = (a) => (a.kind === 'property' ? n(a.loan) : 0);
 export const equityOf = (a) => valueOf(a) - debtOf(a);

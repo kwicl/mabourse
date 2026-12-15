@@ -6,6 +6,7 @@ import Amount from '../components/ui/Amount';
 import AssetForm from '../components/wealth/AssetForm';
 import RealEstate, { GainPill } from '../components/wealth/RealEstate';
 import Markets from '../components/wealth/Markets';
+import Investments from '../components/wealth/Investments';
 import { AllocationBar, WealthChart } from '../components/wealth/WealthCharts';
 import { useFinance } from '../context/FinanceContext';
 import { totalBalance } from '../utils/stats';
@@ -16,6 +17,7 @@ const TAB_KEY = 'mabourse-wealth-tab';
 const HIDE_KEY = 'mabourse-hide-private'; // même réglage que le tableau de bord
 const TABS = [
   { value: 'overview', label: "Vue d'ensemble" },
+  { value: 'investments', label: 'Investissements' },
   { value: 'realestate', label: 'Immobilier' },
   { value: 'markets', label: 'Bourse & Or' },
 ];
@@ -159,7 +161,7 @@ function Overview({ hidden, onAdd }) {
   );
 }
 
-export default function Wealth() {
+export default function Wealth({ onEdit: onEditTx, onAdd: onAddTx }) {
   const { wealthSynced, remote } = useFinance();
   const [tab, setTab] = useState(() => {
     const v = read(TAB_KEY, 'overview');
@@ -192,7 +194,7 @@ export default function Wealth() {
           <button type="button" onClick={toggleHidden} className="btn-ghost h-10 w-10 !p-0" aria-label={hidden ? 'Afficher les montants' : 'Masquer les montants'}>
             {hidden ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
-          <button type="button" onClick={() => onAdd(addKind)} className="btn water-glow">
+          <button type="button" onClick={() => (tab === 'investments' ? onAddTx?.({ invest: true }) : onAdd(addKind))} className="btn water-glow">
             <Plus size={16} /> Ajouter
           </button>
         </div>
@@ -208,6 +210,9 @@ export default function Wealth() {
       {tab === 'overview' && <Overview hidden={hidden} onAdd={onAdd} />}
       {tab === 'realestate' && <RealEstate hidden={hidden} onAdd={onAdd} onEdit={onEdit} />}
       {tab === 'markets' && <Markets hidden={hidden} onAdd={onAdd} onEdit={onEdit} />}
+      {tab === 'investments' && (
+        <Investments hidden={hidden} onAddInvestment={() => onAddTx?.({ invest: true })} onEditTx={onEditTx} onEditAsset={onEdit} />
+      )}
 
       <AssetForm open={form.open} initial={form.initial} kind={form.kind} onClose={close} />
     </div>

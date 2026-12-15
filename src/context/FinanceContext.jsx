@@ -15,6 +15,8 @@ import {
 } from '../services/offlineStore';
 import { setPassword } from '../config';
 import { withVisual } from '../utils/categoryVisual';
+import { canonicalCategory, isMergedAway, withCanonicalCategory } from '../utils/categoryMerges';
+import { assetIdFor, isInvestmentCategory } from '../utils/investments';
 
 const { SHEETS } = api;
 const FinanceContext = createContext(null);
@@ -282,13 +284,33 @@ export function FinanceProvider({ children }) {
     [mutateLocal, mutateQueued, mutateWealthLocal],
   );
 
-  // Icône + couleur de chaque catégorie déduites de son nom (src/utils/categoryVisual.js)
-  const categories = useMemo(() => data.categories.map(withVisual), [data.categories]);
+  // Icône + couleur de chaque catégorie déduites de son nom (src/utils/categoryVisual.js) ;
+  // catégories en double regroupées sous la catégorie retenue (src/utils/categoryMerges.js)
+  const categories = useMemo(() => data.categories.filter((c) => !isMergedAway(c)).map(withVisual), [data.categories]);
+  // Investissement (catégorie Investissement, ou achat suivi dans le patrimoine) : retiré des dépenses
+  const transactions = useMemo(() => {
+    const investCats = new Set(categories.filter((c) => c.type === 'expense' && isInvestmentCategory(c)).map((c) => c.id));
+    const tracked = new Set((data.assets ?? []).map((a) => a.id));
+    return data.transactions.map((raw) => {
+      const t = withCanonicalCategory(raw);
+      const invest = t.type === 'expense' && (investCats.has(t.categoryId) || tracked.has(assetIdFor(t.id)));
+      return invest ? { ...t, invest: true } : t;
+    });
+  }, [data.transactions, data.assets, categories]);
+  const budgets = useMemo(
+    () => data.budgets.map((b) => {
+      const id = canonicalCategory(b.categoryId, 'expense');
+      return id === b.categoryId ? b : { ...b, categoryId: id };
+    }),
+    [data.budgets],
+  );
 
   const value = useMemo(
     () => ({
       ...data,
       categories,
+      transactions,
+      budgets,
       status,
       error,
       syncing,
@@ -311,11 +333,13 @@ export function FinanceProvider({ children }) {
       /** false : patrimoine gardé sur l'appareil en attendant le script Google à jour */
       wealthSynced,
       // Une même catégorie peut exister en dépense et en revenu : le type départage
-      categoryById: (id, type) =>
-        categories.find((c) => c.id === id && (!type || c.type === type)) ?? categories.find((c) => c.id === id),
+      categoryById: (rawId, type) => {
+        const id = canonicalCategory(rawId, type ?? 'expense');
+        return categories.find((c) => c.id === id && (!type || c.type === type)) ?? categories.find((c) => c.id === id);
+      },
       accountById: (id) => data.accounts.find((a) => a.id === id),
     }),
-    [data, categories, status, error, syncing, offline, pending, flush, refresh, syncSource, importing, unlock, lock, crud, wealthSynced],
+    [data, categories, transactions, budgets, status, error, syncing, offline, pending, flush, refresh, syncSource, importing, unlock, lock, crud, wealthSynced],
   );
 
   return <FinanceContext.Provider value={value}>{children}</FinanceContext.Provider>;

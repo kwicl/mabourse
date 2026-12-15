@@ -10,8 +10,8 @@ export const KEY_BY_SHEET = {
   Categories: 'categories',
   Budgets: 'budgets',
   Accounts: 'accounts',
-  Assets: 'assets',
-  Valuations: 'valuations',
+  Patrimoine: 'assets',
+  Valorisations: 'valuations',
 };
 
 function read(key, fallback) {
@@ -33,7 +33,7 @@ function write(key, value) {
 
 /**
  * Patrimoine en attente de synchro : tant que le script Google (Code.gs) déployé ne connaît pas
- * les feuilles Assets / Valuations, ces données restent sur l'appareil, puis sont envoyées
+ * les onglets Patrimoine / Valorisations, ces données restent sur l'appareil, puis sont envoyées
  * automatiquement dès que le script à jour est déployé.
  */
 const WEALTH_KEY = 'mabourse-wealth-local-v1';
