@@ -295,3 +295,19 @@
 .tl-swap {
   animation: tl-swap 0.35s ease-out both;
 }
+
+/* Frise des investissements : noms et repères qui clignotent doucement (≤ 1 fois / s, sans flash) */
+@keyframes inv-blink {
+  0%,
+  100% {
+    opacity: 1;
+    filter: drop-shadow(0 0 6px var(--inv-color, transparent));
+  }
+  50% {
+    opacity: 0.4;
+    filter: none;
+  }
+}
+.inv-blink {
+  animation: inv-blink 1.6s ease-in-out infinite;
+}

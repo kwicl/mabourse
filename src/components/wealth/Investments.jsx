@@ -8,6 +8,7 @@ import { money } from '../../utils/format';
 import { investedOf, isValued, valuationOf, valueOf } from '../../utils/wealth';
 import { NATURES, isInvestmentCategory, linkedAsset, natureOf, txIdOf } from '../../utils/investments';
 import { GainPill } from './RealEstate';
+import InvestTimeline, { investColor } from './InvestTimeline';
 
 const ICONS = { terrain: LandPlot, immeuble: Building2, or: Coins, actions: CircleDollarSign };
 const parse = (v) => Number(String(v ?? '').replace(/\s/g, '').replace(',', '.')) || 0;
@@ -123,6 +124,8 @@ export default function Investments({ hidden, onAddInvestment, onEditTx, onEditA
 
   return (
     <div className="flex flex-col gap-5">
+      <InvestTimeline items={items} hidden={hidden} />
+
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <div className="glass animate-fade-up col-span-2 p-5 sm:p-6">
           <p className="label">Valeur des investissements</p>
@@ -185,13 +188,13 @@ export default function Investments({ hidden, onAddInvestment, onEditTx, onEditA
                     const Icon = ICONS[natureOf(a)] ?? Landmark;
                     const tx = txById.get(txIdOf(a));
                     return (
-                      <li key={a.id} className="relative -ml-[20px] flex flex-wrap items-start gap-x-3 gap-y-2 pb-5 pl-0 last:pb-0">
-                        <span className="relative z-[1] grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-on-accent shadow-soft">
+                      <li key={a.id} id={`inv-row-${a.id}`} className="relative scroll-mt-24 -ml-[20px] flex flex-wrap items-start gap-x-3 gap-y-2 pb-5 pl-0 last:pb-0">
+                        <span className="relative z-[1] grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white shadow-soft" style={{ background: investColor(a.name) }}>
                           <Icon size={18} />
                         </span>
                         <div className="min-w-0 flex-1 basis-40">
                           <p className="text-[12px] text-fg-muted">{day(a.date)}</p>
-                          <p className="truncate text-[15px] font-semibold">{a.name}</p>
+                          <p className="truncate text-[15px] font-semibold" style={{ color: investColor(a.name) }}>{a.name}</p>
                           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12px] text-fg-muted">
                             <span>{NATURES.find((x) => x.id === natureOf(a))?.label}</span>
                             <span>
