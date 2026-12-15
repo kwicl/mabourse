@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Loader2, Sparkles, Trash2 } from 'lucide-react';
 import Modal from '../ui/Modal';
+import NameCombo from '../transactions/NameCombo';
+import { rememberInvestmentName, useInvestmentNames } from '../../hooks/useInvestmentNames';
+import { natureOf } from '../../utils/investments';
 import Segmented from '../ui/Segmented';
 import { useFinance } from '../../context/FinanceContext';
 import { uid } from '../../services/sheetService';
@@ -47,6 +50,7 @@ export default function AssetForm({ open, onClose, initial, kind = 'property' })
   const [spotBusy, setSpotBusy] = useState(false);
   const wasOpen = useRef(false);
   const currency = getConfig().currency;
+  const knownNames = useInvestmentNames();
 
   // Réinitialisé à l'ouverture uniquement (une synchro en fond ne doit pas effacer la saisie)
   useEffect(() => {
@@ -103,6 +107,7 @@ export default function AssetForm({ open, onClose, initial, kind = 'property' })
       const id = initial?.id ?? uid();
       if (initial) await assetsApi.update(id, row);
       else await assetsApi.add({ id, ...row });
+      rememberInvestmentName(row.name, natureOf(row));
       // Valeur du jour : nourrit la courbe d'évolution du patrimoine
       await valuationsApi.add(valuationOf({ id, ...row }));
       onClose();
@@ -167,14 +172,7 @@ export default function AssetForm({ open, onClose, initial, kind = 'property' })
         </div>
 
         <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
-          <Field label="Nom" className="min-[420px]:col-span-2">
-            <input
-              autoFocus
-              value={form.name}
-              onChange={set('name')}
-              className="input"
-            />
-          </Field>
+          <NameCombo autoFocus value={form.name} onChange={set('name')} options={knownNames} onPick={(o) => set('name')(o.name)} />
 
           {k === 'property' && (
             <>

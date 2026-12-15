@@ -111,6 +111,22 @@ export default function Investments({ hidden, onAddInvestment, onEditTx, onEditA
     [transactions, assets, categoryById],
   );
 
+  // Frise : tout ce qui a été saisi, biens suivis comme opérations pas encore rattachées
+  const timeline = useMemo(
+    () => [
+      ...items,
+      ...unlinked.map((t) => ({
+        id: `tx-${t.id}`,
+        name: t.note || categoryById(t.categoryId, 'expense')?.name || 'Investissement',
+        date: t.date,
+        kind: 'property',
+        cost: Number(t.amount) || 0,
+        price: '',
+      })),
+    ],
+    [items, unlinked, categoryById],
+  );
+
   const invested = items.reduce((s, a) => s + investedOf(a), 0);
   const value = items.reduce((s, a) => s + valueOf(a), 0);
   const valued = items.filter(isValued).length;
@@ -124,7 +140,7 @@ export default function Investments({ hidden, onAddInvestment, onEditTx, onEditA
 
   return (
     <div className="flex flex-col gap-5">
-      <InvestTimeline items={items} hidden={hidden} />
+      <InvestTimeline items={timeline} hidden={hidden} />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <div className="glass animate-fade-up col-span-2 p-5 sm:p-6">
@@ -157,7 +173,7 @@ export default function Investments({ hidden, onAddInvestment, onEditTx, onEditA
         <Card title="À suivre dans le patrimoine" subtitle="Dépenses d'investissement pas encore valorisées">
           <ul className="flex flex-col gap-1">
             {unlinked.map((t) => (
-              <li key={t.id}>
+              <li key={t.id} id={`inv-row-tx-${t.id}`} className="scroll-mt-24">
                 <button type="button" onClick={() => onEditTx(t)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition hover:bg-fg/10">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-fg/10 text-fg-muted">
                     <ReceiptText size={16} />

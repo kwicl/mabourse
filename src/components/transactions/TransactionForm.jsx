@@ -11,6 +11,7 @@ import { armCash, ringRegister } from '../../utils/cashRegister';
 import { uid } from '../../services/sheetService';
 import { CARATS, investedOf, isValued, valuationOf, valueOf } from '../../utils/wealth';
 import NameCombo from './NameCombo';
+import { rememberInvestmentName, useInvestmentNames } from '../../hooks/useInvestmentNames';
 import { NATURES, guessNature, investmentAsset, isInvestmentCategory, linkedAsset, natureOf } from '../../utils/investments';
 
 const TYPES = [
@@ -90,19 +91,8 @@ export default function TransactionForm({ open, onClose, initial, preset = null 
   const investCat = cats.find(isInvestmentCategory);
   const investing = form.type === 'expense' && inv.on;
   const nature = NATURES.find((x) => x.id === inv.nature) ?? NATURES[0];
-  // Noms d'investissements déjà saisis (le plus récent d'abord), proposés en liste déroulante
-  const knownNames = useMemo(() => {
-    const seen = new Set();
-    return [...assets]
-      .sort((a, b) => String(b.date).localeCompare(String(a.date)))
-      .filter((a) => {
-        const k = String(a.name ?? '').trim().toLowerCase();
-        if (!k || seen.has(k)) return false;
-        seen.add(k);
-        return true;
-      })
-      .map((a) => ({ name: a.name.trim(), value: a.id, hint: NATURES.find((x) => x.id === natureOf(a))?.label, asset: a }));
-  }, [assets]);
+  // Noms d'investissements déjà saisis (patrimoine, opérations, historique), en liste déroulante
+  const knownNames = useInvestmentNames();
 
   // Activer l'investissement range l'opération dans la catégorie Investissement
   const toggleInvest = () => {
@@ -202,6 +192,7 @@ export default function TransactionForm({ open, onClose, initial, preset = null 
       if (initial) await tx.update(txId, row);
       else await tx.add({ id: txId, ...row });
       await syncInvestment(txId, row);
+      if (investing) rememberInvestmentName(inv.name, inv.nature);
       ringRegister();
       onClose();
     } catch (e2) {
@@ -364,7 +355,7 @@ export default function TransactionForm({ open, onClose, initial, preset = null 
                     onChange={setI('name')}
                     options={knownNames}
                     onPick={(o) =>
-                      setInv((i) => ({ ...i, name: o.name, nature: natureOf(o.asset), carat: String(o.asset.symbol || i.carat) }))
+                      setInv((i) => ({ ...i, name: o.name, nature: o.nature || i.nature, carat: o.nature === 'or' && o.symbol ? String(o.symbol) : i.carat }))
                     }
                   />
                   <label className="flex min-w-0 flex-col gap-1.5">

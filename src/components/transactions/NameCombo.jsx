@@ -6,7 +6,7 @@ import { categorySlug } from '../../utils/categoryStyle';
  * Champ « Nom » d'un investissement qui se souvient des noms déjà saisis : liste déroulante
  * filtrée pendant la frappe (flèches + Entrée, ou toucher). `options` = [{ name, hint, value }].
  */
-export default function NameCombo({ value, onChange, onPick, options, label = 'Nom' }) {
+export default function NameCombo({ value, onChange, onPick, options, label = 'Nom', autoFocus = false }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const listId = useId();
@@ -60,6 +60,7 @@ export default function NameCombo({ value, onChange, onPick, options, label = 'N
         aria-controls={listId}
         aria-autocomplete="list"
         autoComplete="off"
+        autoFocus={autoFocus}
         className="input"
       />
       {visible && (
