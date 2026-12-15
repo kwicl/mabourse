@@ -15,6 +15,52 @@ export const NATURES = [
 
 const n = (v) => Number(String(v ?? '').replace(/\s/g, '').replace(',', '.')) || 0;
 
+const UNITS = { property: 'm²', gold: 'g', stock: 'titres' };
+const plain = (v) => String(Math.round(v * 10000) / 10000);
+
+/**
+ * Note de la ligne de dépense dans le Google Sheet (onglet Transactions) : elle porte la mention
+ * « Investissement » et tout ce qu'il faut pour reconstruire l'investissement sur n'importe quel appareil.
+ * Exemple : « Investissement · Terrain · Lot Sahel · 300 m² · valeur 320000 ».
+ */
+export function investmentNote({ nature, name, quantity, real }) {
+  const nat = NATURES.find((x) => x.id === nature) ?? NATURES[0];
+  const parts = ['Investissement', nat.label, String(name ?? '').trim() || nat.label];
+  const q = n(quantity);
+  if (q > 0 && (nat.kind === 'property' || q !== 1)) parts.push(`${plain(q)} ${UNITS[nat.kind]}`);
+  const v = n(real);
+  if (v > 0) parts.push(`valeur ${plain(v)}`);
+  return parts.join(' · ');
+}
+
+/** Lecture d'une note d'investissement ; null si la note n'en est pas une. */
+export function parseInvestmentNote(note) {
+  const parts = String(note ?? '').split(' · ').map((s) => s.trim());
+  if (parts[0] !== 'Investissement' || parts.length < 3) return null;
+  const nat = NATURES.find((x) => x.label === parts[1]);
+  if (!nat) return null;
+  const rest = parts.slice(2);
+  let quantity = '';
+  let real = '';
+  while (rest.length > 1) {
+    const last = rest[rest.length - 1];
+    let m = /^valeur ([\d.]+)$/.exec(last);
+    if (m && !real) {
+      real = m[1];
+      rest.pop();
+      continue;
+    }
+    m = /^([\d.]+) (m²|g|titres)$/.exec(last);
+    if (m && !quantity) {
+      quantity = m[1];
+      rest.pop();
+      continue;
+    }
+    break;
+  }
+  return { nature: nat.id, name: rest.join(' · '), quantity, real };
+}
+
 export const assetIdFor = (txId) => `inv-${txId}`;
 export const txIdOf = (asset) => (String(asset?.id ?? '').startsWith('inv-') ? String(asset.id).slice(4) : null);
 
@@ -35,6 +81,13 @@ export function guessNature(text) {
 }
 
 export const isInvestmentCategory = (cat) => /invest/.test(categorySlug(String(cat?.name ?? cat?.id ?? '')));
+
+/** Bien reconstruit depuis une ligne de dépense « Investissement · … » du Google Sheet. */
+export const assetFromTx = (t, parsed) => ({
+  ...investmentAsset({ txId: t.id, ...parsed, amount: t.amount, date: t.date }),
+  updatedAt: t.createdAt || t.date,
+  fromTx: true,
+});
 
 /** Actif relié à une opération, s'il existe. */
 export const linkedAsset = (assets, txId) => (txId ? assets.find((a) => a.id === assetIdFor(txId)) : undefined);

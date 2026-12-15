@@ -16,7 +16,8 @@ import {
 import { setPassword } from '../config';
 import { withVisual } from '../utils/categoryVisual';
 import { canonicalCategory, isMergedAway, withCanonicalCategory } from '../utils/categoryMerges';
-import { assetIdFor, isInvestmentCategory } from '../utils/investments';
+import { assetFromTx, assetIdFor, investmentNote, isInvestmentCategory, natureOf, parseInvestmentNote, txIdOf } from '../utils/investments';
+import { isValued, valueOf } from '../utils/wealth';
 
 const { SHEETS } = api;
 const FinanceContext = createContext(null);
@@ -287,16 +288,37 @@ export function FinanceProvider({ children }) {
   // Icône + couleur de chaque catégorie déduites de son nom (src/utils/categoryVisual.js) ;
   // catégories en double regroupées sous la catégorie retenue (src/utils/categoryMerges.js)
   const categories = useMemo(() => data.categories.filter((c) => !isMergedAway(c)).map(withVisual), [data.categories]);
+  // Biens : onglet Patrimoine (s'il est synchronisé) + investissements décrits dans les lignes de
+  // dépense « Investissement · … » du Google Sheet, communs à tous les appareils. La ligne du Sheet
+  // fait foi pour le nom, la nature, la quantité, le prix et la valorisation.
+  const assets = useMemo(() => {
+    const base = data.assets ?? [];
+    const fromSheet = new Map();
+    for (const t of data.transactions) {
+      if (t.type !== 'expense') continue;
+      const parsed = parseInvestmentNote(t.note);
+      if (parsed) fromSheet.set(assetIdFor(t.id), assetFromTx(t, parsed));
+    }
+    const known = new Set(base.map((a) => a.id));
+    const merged = base.map((a) => {
+      const d = fromSheet.get(a.id);
+      if (!d) return a;
+      const { kind, subtype, name, quantity, cost, price, date } = d;
+      return { ...a, kind, subtype, name, quantity, cost, price, date };
+    });
+    return [...merged, ...[...fromSheet.values()].filter((a) => !known.has(a.id))];
+  }, [data.assets, data.transactions]);
+
   // Investissement (catégorie Investissement, ou achat suivi dans le patrimoine) : retiré des dépenses
   const transactions = useMemo(() => {
     const investCats = new Set(categories.filter((c) => c.type === 'expense' && isInvestmentCategory(c)).map((c) => c.id));
-    const tracked = new Set((data.assets ?? []).map((a) => a.id));
+    const tracked = new Set(assets.map((a) => a.id));
     return data.transactions.map((raw) => {
       const t = withCanonicalCategory(raw);
       const invest = t.type === 'expense' && (investCats.has(t.categoryId) || tracked.has(assetIdFor(t.id)));
       return invest ? { ...t, invest: true } : t;
     });
-  }, [data.transactions, data.assets, categories]);
+  }, [data.transactions, assets, categories]);
   const budgets = useMemo(
     () => data.budgets.map((b) => {
       const id = canonicalCategory(b.categoryId, 'expense');
@@ -305,10 +327,38 @@ export function FinanceProvider({ children }) {
     [data.budgets],
   );
 
+  /**
+   * Enregistre un bien du patrimoine et, s'il vient d'une dépense, réécrit la note de sa ligne dans le
+   * Google Sheet (« Investissement · … ») : la saisie est ainsi visible sur tous les appareils.
+   */
+  const saveAsset = useCallback(
+    async (next) => {
+      const { fromTx, ...row } = next;
+      const assetsApi = crud(SHEETS.ASSETS);
+      if ((dataRef.current.assets ?? []).some((a) => a.id === row.id)) await assetsApi.update(row.id, row);
+      else await assetsApi.add(row);
+      const txId = txIdOf(row);
+      const t = txId && dataRef.current.transactions.find((x) => x.id === txId);
+      if (!t) return;
+      const note = investmentNote({ nature: natureOf(row), name: row.name, quantity: row.quantity, real: isValued(row) ? valueOf(row) : '' });
+      if (note !== t.note) await crud(SHEETS.TRANSACTIONS).update(t.id, { note });
+    },
+    [crud],
+  );
+  const removeAsset = useCallback(
+    async (asset) => {
+      if ((dataRef.current.assets ?? []).some((a) => a.id === asset.id)) await crud(SHEETS.ASSETS).remove(asset.id);
+      for (const v of (dataRef.current.valuations ?? []).filter((x) => x.assetId === asset.id)) await crud(SHEETS.VALUATIONS).remove(v.id);
+    },
+    [crud],
+  );
+
   const value = useMemo(
     () => ({
       ...data,
+      assets,
       categories,
+      investApi: { save: saveAsset, remove: removeAsset },
       transactions,
       budgets,
       status,
@@ -339,7 +389,7 @@ export function FinanceProvider({ children }) {
       },
       accountById: (id) => data.accounts.find((a) => a.id === id),
     }),
-    [data, categories, transactions, budgets, status, error, syncing, offline, pending, flush, refresh, syncSource, importing, unlock, lock, crud, wealthSynced],
+    [data, assets, saveAsset, removeAsset, categories, transactions, budgets, status, error, syncing, offline, pending, flush, refresh, syncSource, importing, unlock, lock, crud, wealthSynced],
   );
 
   return <FinanceContext.Provider value={value}>{children}</FinanceContext.Provider>;

@@ -43,7 +43,7 @@ function Field({ label, hint, children, className = '' }) {
 
 /** Ajout / édition d'un actif. `initial` = actif existant, sinon `kind` pour un nouvel actif. */
 export default function AssetForm({ open, onClose, initial, kind = 'property' }) {
-  const { assetsApi, valuationsApi, valuations } = useFinance();
+  const { valuationsApi, investApi } = useFinance();
   const [form, setForm] = useState(() => blank(kind));
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
@@ -105,8 +105,7 @@ export default function AssetForm({ open, onClose, initial, kind = 'property' })
     setSaving(true);
     try {
       const id = initial?.id ?? uid();
-      if (initial) await assetsApi.update(id, row);
-      else await assetsApi.add({ id, ...row });
+      await investApi.save({ ...(initial ?? {}), id, ...row });
       rememberInvestmentName(row.name, natureOf(row));
       // Valeur du jour : nourrit la courbe d'évolution du patrimoine
       await valuationsApi.add(valuationOf({ id, ...row }));
@@ -122,8 +121,7 @@ export default function AssetForm({ open, onClose, initial, kind = 'property' })
     if (!window.confirm(`Supprimer « ${initial.name} » et son historique ?`)) return;
     setSaving(true);
     try {
-      await assetsApi.remove(initial.id);
-      for (const v of valuations.filter((x) => x.assetId === initial.id)) await valuationsApi.remove(v.id);
+      await investApi.remove(initial);
       onClose();
     } catch (e) {
       setErr(e.message);

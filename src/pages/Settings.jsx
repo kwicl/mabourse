@@ -110,6 +110,11 @@ export default function Settings() {
           <li><b>Déployer › Application Web</b> (exécuter en tant que : moi, accès : tout le monde), puis collez l'URL ci-dessus.</li>
         </ol>
       </Card>
+
+      {/* Version : comparer avec le dernier commit de GitHub pour savoir si l'appareil est à jour */}
+      <p className="pb-2 text-center text-[11px] text-fg-muted">
+        Version {__APP_VERSION__} · {new Date(__APP_BUILT__).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}
+      </p>
     </div>
   );
 }

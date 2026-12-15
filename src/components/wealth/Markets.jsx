@@ -62,7 +62,7 @@ function EmptyLine({ icon: Icon, text, cta, onClick }) {
 
 /** Cours de l'or du jour + application aux avoirs en or. */
 function GoldPanel({ golds, hidden, onAdd, onEdit, valuations, total }) {
-  const { assetsApi, valuationsApi } = useFinance();
+  const { investApi, valuationsApi } = useFinance();
   const currency = getConfig().currency;
   const [spot, setSpot] = useState(null);
   const [state, setState] = useState('idle'); // idle | loading | error | applying | done
@@ -89,7 +89,7 @@ function GoldPanel({ golds, hidden, onAdd, onEdit, valuations, total }) {
     for (const a of golds) {
       const price = Math.round(goldPriceFor(spot.perGram, a.symbol) * 100) / 100;
       const next = { ...a, price, updatedAt: new Date().toISOString() };
-      await assetsApi.update(a.id, { price, updatedAt: next.updatedAt });
+      await investApi.save(next);
       await valuationsApi.add(valuationOf(next));
     }
     setState('done');

@@ -17,7 +17,7 @@ const day = (iso) =>
 
 /** Valorisation réelle modifiable sur place (montant total ; ramené à l'unité pour l'or et les actions). */
 function Valuation({ a, hidden }) {
-  const { assetsApi, valuationsApi } = useFinance();
+  const { investApi, valuationsApi } = useFinance();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
@@ -28,7 +28,7 @@ function Valuation({ a, hidden }) {
     try {
       const price = total > 0 ? Math.round((total / unit) * 10000) / 10000 : '';
       const next = { ...a, price, updatedAt: new Date().toISOString() };
-      await assetsApi.update(a.id, { price, updatedAt: next.updatedAt });
+      await investApi.save(next);
       await valuationsApi.add(valuationOf(next));
       setEditing(false);
     } finally {

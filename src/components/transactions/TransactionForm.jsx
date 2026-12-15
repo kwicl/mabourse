@@ -12,7 +12,7 @@ import { uid } from '../../services/sheetService';
 import { CARATS, investedOf, isValued, valuationOf, valueOf } from '../../utils/wealth';
 import NameCombo from './NameCombo';
 import { rememberInvestmentName, useInvestmentNames } from '../../hooks/useInvestmentNames';
-import { NATURES, guessNature, investmentAsset, isInvestmentCategory, linkedAsset, natureOf } from '../../utils/investments';
+import { NATURES, guessNature, investmentAsset, investmentNote, isInvestmentCategory, linkedAsset, natureOf, parseInvestmentNote } from '../../utils/investments';
 
 const TYPES = [
   { value: 'expense', label: 'Dépense' },
@@ -43,7 +43,7 @@ const invFromAsset = (a) => ({
 
 /** Formulaire d'ajout / édition rapide (modal). `initial` = transaction existante ou null. */
 export default function TransactionForm({ open, onClose, initial, preset = null }) {
-  const { categories, accounts, tx, categoriesApi, assets, assetsApi, valuations, valuationsApi } = useFinance();
+  const { categories, accounts, tx, categoriesApi, assets, valuationsApi, investApi } = useFinance();
   const [inv, setInv] = useState(blankInv);
   const setI = (k) => (v) => setInv((i) => ({ ...i, [k]: v?.target ? v.target.value : v }));
   const linked = initial ? linkedAsset(assets, initial.id) : undefined;
@@ -63,10 +63,13 @@ export default function TransactionForm({ open, onClose, initial, preset = null 
       setNewCat(null);
       const asset = initial ? linkedAsset(assets, initial.id) : undefined;
       const cat = initial ? categories.find((c) => c.id === initial.categoryId && c.type === initial.type) : null;
+      const parsed = initial ? parseInvestmentNote(initial.note) : null;
       setInv(
         asset
           ? invFromAsset(asset)
-          : {
+          : parsed
+            ? { ...blankInv, on: true, ...parsed }
+            : {
               ...blankInv,
               on: Boolean(preset?.invest || (initial?.type === 'expense' && isInvestmentCategory(cat))),
               nature: guessNature(`${initial?.note ?? ''} ${cat?.name ?? ''}`),
@@ -123,17 +126,13 @@ export default function TransactionForm({ open, onClose, initial, preset = null 
       date: row.date,
       previous,
     });
-    if (previous) await assetsApi.update(asset.id, asset);
-    else await assetsApi.add(asset);
+    await investApi.save(asset);
     // Historique : prix d'achat à la date d'achat, puis valorisation réelle du jour si saisie
     await valuationsApi.add({ id: `${asset.id}-${row.date}`, assetId: asset.id, date: row.date, value: investedOf(asset) });
     if (isValued(asset)) await valuationsApi.add(valuationOf(asset));
   }
 
-  async function removeAsset(asset) {
-    await assetsApi.remove(asset.id);
-    for (const v of valuations.filter((x) => x.assetId === asset.id)) await valuationsApi.remove(v.id);
-  }
+  const removeAsset = (asset) => investApi.remove(asset);
 
   // Nouvelle catégorie saisie à la main : enregistrée dans la feuille Categories, puis sélectionnée
   async function addCategory() {
@@ -182,7 +181,12 @@ export default function TransactionForm({ open, onClose, initial, preset = null 
       accountId: form.accountId,
       toAccountId: form.type === 'transfer' ? form.toAccountId : '',
       // Note vide : reprend le nom de la catégorie
-      note: form.note.trim() || (investing && inv.name.trim()) || (form.type === 'transfer' ? '' : cats.find((c) => c.id === categoryId)?.name ?? ''),
+      // Investissement : la note porte la mention et le détail, lisibles dans le Google Sheet ;
+      // sinon, note vide = nom de la catégorie
+      note:
+        form.type === 'expense' && investing
+          ? investmentNote({ nature: inv.nature, name: inv.name, quantity: inv.quantity, real: inv.real })
+          : form.note.trim() || (form.type === 'transfer' ? '' : cats.find((c) => c.id === categoryId)?.name ?? ''),
     };
     setSaving(true);
     // Caisse ancienne : audio débloqué pendant le geste, montants armés pour défiler
@@ -416,10 +420,12 @@ export default function TransactionForm({ open, onClose, initial, preset = null 
           )}
         </div>
 
-        <label className="flex flex-col gap-1.5">
-          <span className="label">Note</span>
-          <input value={form.note} onChange={set('note')} placeholder="Facultatif" className="input" />
-        </label>
+        {!investing && (
+          <label className="flex flex-col gap-1.5">
+            <span className="label">Note</span>
+            <input value={form.note} onChange={set('note')} placeholder="Facultatif" className="input" />
+          </label>
+        )}
 
       </form>
     </Modal>
