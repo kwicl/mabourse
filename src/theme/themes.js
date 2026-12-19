@@ -24,6 +24,12 @@ const ORIGIN_PT = { slate: '#1E262D', sunset: '#D67634', marble: '#EEE5D6' };
 export const ORIGIN = 'origine';
 export const ORIGIN_NIGHT = 'origine-nuit';
 export const LIQUID = 'liquid';
+export const SUNSET = 'crepuscule';
+export const SUNSET_NIGHT = 'crepuscule-nuit';
+
+/** Crépuscule : panneaux bordeaux / pêche translucides sur vagues orangées, accent orange. */
+const SUNSET_STATUS = { success: '#4FA36B', warning: '#E8A23A', error: '#E2553F' };
+const SUNSET_RAMP = ['#E8892F', '#C2453A', '#F2B04E', '#8E3B5E', '#D9703A', '#B98A6E', '#E86A5A', '#7A4A3E', '#F0C27A'];
 
 /** Liquid Glass : verre réfractif sur fond photo crépusculaire (voir liquid.css / liquid-glass.js). */
 const LIQUID_RAMP = ['#FF8F5E', '#7CB8FF', '#C79BFF', '#5EE0C0', '#FFD166', '#FF6B9A', '#9AA7FF', '#8BE08A', '#F2A65A'];
@@ -32,6 +38,12 @@ export const THEMES = [
   { id: LIQUID, label: 'Liquid Glass', desc: 'Verre liquide, réfraction', mode: 'dark', main: '#0B1022', second: '#1A2140', accent: '#FF8F5E', textOnMain: '#F4F6FF', textOnSecond: '#F4F6FF', textOnAccent: '#1A1020', ramp: LIQUID_RAMP, other: '#8A93B0' },
   { id: ORIGIN, label: "Design d'origine", desc: 'Parthénon, terre cuite', mode: 'light', main: '#FBF9F5', second: '#FFFFFF', accent: '#CC5A37', textOnMain: '#191919', textOnSecond: '#191919', textOnAccent: '#FFFFFF', status: ORIGIN_STATUS, ramp: ORIGIN_RAMP, other: '#8C857A', pt: ORIGIN_PT },
   { id: ORIGIN_NIGHT, label: "Design d'origine", desc: 'Parthénon, terre cuite', mode: 'dark', hidden: true, main: '#1A1714', second: '#221F1B', accent: '#DA7756', textOnMain: '#F3EFE7', textOnSecond: '#F3EFE7', textOnAccent: '#191919', status: ORIGIN_STATUS, ramp: ORIGIN_RAMP, other: '#8C857A', pt: ORIGIN_PT },
+  { id: SUNSET, label: 'Crépuscule', desc: 'Vagues orangées, jour / nuit', mode: 'light', main: '#F6E7DC', second: '#EBC4B0', accent: '#E8892F', textOnMain: '#2B1A16', textOnSecond: '#2B1A16', textOnAccent: '#1A0E08', status: SUNSET_STATUS, ramp: SUNSET_RAMP, other: '#B09080' },
+  { id: SUNSET_NIGHT, label: 'Crépuscule', desc: 'Vagues orangées, jour / nuit', mode: 'dark', hidden: true, main: '#140C0F', second: '#211214', accent: '#E8892F', textOnMain: '#F2E6E1', textOnSecond: '#F2E6E1', textOnAccent: '#1A0E08', status: SUNSET_STATUS, ramp: SUNSET_RAMP, other: '#8A7270' },
+  { id: 'braise', label: 'Braise', desc: 'Orange vif sur brun', mode: 'dark', main: '#161316', second: '#453027', accent: '#FF6D29', textOnMain: '#FFFFFF', textOnSecond: '#FFFFFF', textOnAccent: '#161316', other: '#BABABA' },
+  { id: 'lime', label: 'Lime', desc: 'Vert olive et citron vert', mode: 'dark', main: '#151C08', second: '#4C621A', accent: '#A4C639', textOnMain: '#F5F9DC', textOnSecond: '#F5F9DC', textOnAccent: '#151C08', other: '#D8EB8A' },
+  { id: 'ambre', label: 'Ambre', desc: 'Miel et orange sur noir', mode: 'dark', main: '#060605', second: '#FFD985', accent: '#FF7700', textOnMain: '#FFFFFF', textOnSecond: '#060605', textOnAccent: '#060605', other: '#FFB000' },
+  { id: 'crimson', label: 'Crimson Velvet', desc: 'Velours bordeaux', mode: 'dark', main: '#2C0F12', second: '#6B1E23', accent: '#E8B4B8', textOnMain: '#F7E9EA', textOnSecond: '#F7E9EA', textOnAccent: '#2C0F12' },
   { id: 'acier', label: 'Acier & Jaune', mode: 'dark', main: '#111111', second: '#8A939B', accent: '#FFC300', textOnMain: '#FFFFFF', textOnSecond: '#111111', textOnAccent: '#111111' },
   { id: 'anthracite', label: 'Anthracite & Bleu', mode: 'dark', main: '#2B2D31', second: '#FFFFFF', accent: '#2F6BFF', textOnMain: '#FFFFFF', textOnSecond: '#2B2D31', textOnAccent: '#FFFFFF' },
   { id: 'sauge', label: 'Sauge & Chocolat', mode: 'light', main: '#F3EBDD', second: '#9CAF88', accent: '#4A2E22', textOnMain: '#4A2E22', textOnSecond: '#2A2A1F', textOnAccent: '#F3EBDD' },
@@ -45,6 +57,14 @@ export const DEFAULT_THEME = LIQUID;
 /** Thèmes proposés dans le sélecteur (la variante nuit du design d'origine passe par sa bascule jour / nuit). */
 export const PICKER_THEMES = THEMES.filter((t) => !t.hidden);
 export const isOrigin = (id) => id === ORIGIN || id === ORIGIN_NIGHT;
+
+/** Thèmes à deux variantes : id de jour -> id de nuit. */
+export const PAIRS = { [ORIGIN]: ORIGIN_NIGHT, [SUNSET]: SUNSET_NIGHT };
+/** Id de jour d'une variante (ou l'id lui-même). */
+export const baseOf = (id) => Object.keys(PAIRS).find((k) => k === id || PAIRS[k] === id) || id;
+export const isPaired = (id) => baseOf(id) in PAIRS;
+/** Autre variante (jour <-> nuit). */
+export const counterpart = (id) => (PAIRS[id] ? PAIRS[id] : baseOf(id));
 
 /* ---------- Couleur ---------- */
 

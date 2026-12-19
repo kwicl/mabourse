@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowLeftRight, BarChart3, Briefcase, Check, Coffee, LayoutGrid, Plus, ShoppingBasket, Target } from 'lucide-react';
-import { PICKER_THEMES, TOKENS, isOrigin } from '../theme/themes';
+import { PICKER_THEMES, TOKENS, baseOf } from '../theme/themes';
 import { useAppTheme } from '../theme/useAppTheme';
 import { Swatches, RatioBar } from '../components/ThemePicker';
 
@@ -138,18 +138,18 @@ function Preview({ theme, current, onPick }) {
   );
 }
 
-/** Écran de démonstration : le design d'origine et les 6 thèmes côte à côte. */
+/** Écran de démonstration : tous les thèmes côte à côte. */
 export default function ThemesDemo() {
   const { theme, setTheme } = useAppTheme();
   return (
     <div className="flex flex-col gap-5">
       <p className="max-w-2xl text-sm text-fg-muted">
-        Le design d'origine et les 6 thèmes côte à côte, chacun rendu uniquement avec ses tokens. Touchez « Utiliser ce thème » pour l'appliquer à toute
+        Tous les thèmes côte à côte, chacun rendu uniquement avec ses tokens. Touchez « Utiliser ce thème » pour l'appliquer à toute
         l'application, sans rechargement.
       </p>
       <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 xl:grid-cols-3">
         {PICKER_THEMES.map((t) => (
-          <Preview key={t.id} theme={t} current={isOrigin(t.id) ? isOrigin(theme.id) : theme.id === t.id} onPick={() => setTheme(t.id)} />
+          <Preview key={t.id} theme={t} current={baseOf(theme.id) === t.id} onPick={() => setTheme(t.id)} />
         ))}
       </div>
     </div>

@@ -311,3 +311,18 @@
 .inv-blink {
   animation: inv-blink 1.6s ease-in-out infinite;
 }
+
+/* Parts éclatées (dépenses par catégorie) : chaque part apparaît en glissant depuis le centre */
+@keyframes xp-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.xp-slice {
+  animation: xp-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}

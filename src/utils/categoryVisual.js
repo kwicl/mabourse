@@ -47,3 +47,30 @@ export function categoryVisual(cat) {
 
 /** Catégorie avec son icône et sa couleur. */
 export const withVisual = (cat) => (cat ? { ...cat, ...categoryVisual(cat) } : cat);
+
+// Photo (en gris, public/categories/) qui évoque la catégorie ; première règle qui correspond
+const PHOTOS = [
+  [/aliment|courses|epicerie/, 'alimentation'],
+  [/cafe/, 'cafe'],
+  [/voyage/, 'voyages'],
+  [/sante|medecin|pharma/, 'sante'],
+  [/bien-etre|beaute|\bsport/, 'bien-etre'],
+  [/vetement/, 'vetements'],
+  [/\bit-|techno|informatique/, 'it'],
+  [/deplacement|transport|carburant|essence/, 'deplacement'],
+  [/villa/, 'villa'],
+  [/educ|ecole/, 'education'],
+  [/appart.*casa/, 'appartement-casa'],
+  [/appart.*kenitra/, 'appartement-kenitra'],
+  [/appart/, 'appartement'],
+  [/electro/, 'electromenagers'],
+  [/loisir|cinema|\bjeux?\b/, 'loisirs'],
+];
+
+/** URL de la photo d'une catégorie, ou null si aucune ne lui correspond. */
+export function categoryPhoto(cat) {
+  if (!cat) return null;
+  const slug = categorySlug(String(cat.name || cat.id || ''));
+  const hit = PHOTOS.find(([re]) => re.test(slug));
+  return hit ? `/categories/${hit[1]}.jpg` : null;
+}

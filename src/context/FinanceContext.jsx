@@ -15,7 +15,7 @@ import {
 } from '../services/offlineStore';
 import { setPassword } from '../config';
 import { withVisual } from '../utils/categoryVisual';
-import { canonicalCategory, isMergedAway, withCanonicalCategory } from '../utils/categoryMerges';
+import { canonicalCategory, dedupeCategories, withCanonicalCategory } from '../utils/categoryMerges';
 import { assetFromTx, assetIdFor, investmentNote, isInvestmentCategory, natureOf, parseInvestmentNote, txIdOf } from '../utils/investments';
 import { isValued, valueOf } from '../utils/wealth';
 
@@ -287,7 +287,7 @@ export function FinanceProvider({ children }) {
 
   // Icône + couleur de chaque catégorie déduites de son nom (src/utils/categoryVisual.js) ;
   // catégories en double regroupées sous la catégorie retenue (src/utils/categoryMerges.js)
-  const categories = useMemo(() => data.categories.filter((c) => !isMergedAway(c)).map(withVisual), [data.categories]);
+  const categories = useMemo(() => dedupeCategories(data.categories).map(withVisual), [data.categories]);
   // Biens : onglet Patrimoine (s'il est synchronisé) + investissements décrits dans les lignes de
   // dépense « Investissement · … » du Google Sheet, communs à tous les appareils. La ligne du Sheet
   // fait foi pour le nom, la nature, la quantité, le prix et la valorisation.
@@ -321,7 +321,7 @@ export function FinanceProvider({ children }) {
   }, [data.transactions, assets, categories]);
   const budgets = useMemo(
     () => data.budgets.map((b) => {
-      const id = canonicalCategory(b.categoryId, 'expense');
+      const id = canonicalCategory(b.categoryId);
       return id === b.categoryId ? b : { ...b, categoryId: id };
     }),
     [data.budgets],
@@ -384,7 +384,7 @@ export function FinanceProvider({ children }) {
       wealthSynced,
       // Une même catégorie peut exister en dépense et en revenu : le type départage
       categoryById: (rawId, type) => {
-        const id = canonicalCategory(rawId, type ?? 'expense');
+        const id = canonicalCategory(rawId);
         return categories.find((c) => c.id === id && (!type || c.type === type)) ?? categories.find((c) => c.id === id);
       },
       accountById: (id) => data.accounts.find((a) => a.id === id),

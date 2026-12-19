@@ -10,7 +10,7 @@ const PRESETS = PERIODS.filter((p) => p.key !== 'custom').map((p) => ({ value: p
  * Sélecteur de période global (accueil, opérations…) : préréglages, plage Du / Au et frise animée.
  * La période est partagée : la changer ici la change partout (usePeriod).
  */
-export default function PeriodPicker({ className = '' }) {
+export default function PeriodPicker({ className = '', compact = false }) {
   const { transactions } = useFinance();
   const { periodKey, period, range: r, choosePeriod, chooseRange } = usePeriod(transactions);
   const days = Math.round((new Date(`${r.to}T12:00:00`) - new Date(`${r.from}T12:00:00`)) / 86400000) + 1;
@@ -65,7 +65,7 @@ export default function PeriodPicker({ className = '' }) {
         {period.vs ? ` · ${period.vs}` : ''}
       </p>
       <PeriodTimeline from={r.from} to={r.to} transactions={transactions} onChange={chooseRange} />
-      <p className="mt-2 text-xs text-fg-muted">Tirez une poignée pour changer une borne, ou faites glisser la fenêtre éclairée pour la déplacer.</p>
+      {!compact && <p className="mt-2 text-xs text-fg-muted">Tirez une poignée pour changer une borne, ou faites glisser la fenêtre éclairée pour la déplacer.</p>}
     </section>
   );
 }

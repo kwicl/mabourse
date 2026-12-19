@@ -3,12 +3,14 @@
  * changé instantanément sans rechargement via l'attribut `data-theme` de <html>.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { LIQUID, ORIGIN, ORIGIN_NIGHT, TOKENS, isOrigin, themeById, themesCss } from './themes';
+import { LIQUID, ORIGIN, ORIGIN_NIGHT, PAIRS, TOKENS, baseOf, counterpart, isPaired, themeById, themesCss } from './themes';
 
 const KEY = 'mabourse-theme';
 const BG = 'mabourse-theme-bg'; // couleur de fond, relue par index.html pour éviter un flash au lancement
 const EVENT = 'mabourse-theme';
 const ORIGIN_MODE = 'mabourse-origin-mode'; // jour / nuit du design d'origine
+// Clé de la variante jour / nuit mémorisée par thème à deux variantes
+const modeKey = (base) => (base === ORIGIN ? ORIGIN_MODE : `mabourse-mode-${base}`);
 const LIQUID_ONCE = 'mabourse-liquid-v1'; // passage unique au thème Liquid Glass
 const root = document.documentElement;
 
@@ -59,24 +61,24 @@ function apply(id) {
 
 apply(stored());
 
-/** Variante (jour / nuit) du design d'origine mémorisée. */
-function originVariant() {
+/** Variante (jour / nuit) mémorisée d'un thème à deux variantes. */
+function rememberedVariant(base) {
   try {
-    const m = localStorage.getItem(ORIGIN_MODE);
-    if (m) return m === 'dark' ? ORIGIN_NIGHT : ORIGIN;
+    const m = localStorage.getItem(modeKey(base));
+    if (m) return m === 'dark' ? PAIRS[base] : base;
   } catch {
     /* ignore */
   }
-  return root.dataset.theme === ORIGIN_NIGHT ? ORIGIN_NIGHT : ORIGIN;
+  return root.dataset.theme === PAIRS[base] ? PAIRS[base] : base;
 }
 
 /** `exact` : applique l'id tel quel (bascule jour / nuit), sans reprendre la variante mémorisée. */
 export function setTheme(id, exact = false) {
-  // Choisir « Design d'origine » reprend sa dernière variante jour / nuit
-  const t = apply(id === ORIGIN && !exact ? originVariant() : id);
-  if (isOrigin(t.id)) {
+  // Choisir un thème jour / nuit reprend sa dernière variante
+  const t = apply(PAIRS[id] && !exact ? rememberedVariant(id) : id);
+  if (isPaired(t.id)) {
     try {
-      localStorage.setItem(ORIGIN_MODE, t.dark ? 'dark' : 'light');
+      localStorage.setItem(modeKey(baseOf(t.id)), t.dark ? 'dark' : 'light');
     } catch {
       /* ignore */
     }
@@ -102,8 +104,8 @@ export function useAppTheme() {
   return {
     theme,
     setTheme: useCallback((id) => setTheme(id), []),
-    /** Design d'origine actif (jour ou nuit) : la bascule jour / nuit est proposée. */
-    origin: isOrigin(theme.id),
-    toggleOriginMode: useCallback(() => setTheme(current().id === ORIGIN_NIGHT ? ORIGIN : ORIGIN_NIGHT, true), []),
+    /** Thème à deux variantes actif (jour ou nuit) : la bascule jour / nuit est proposée. */
+    origin: isPaired(theme.id),
+    toggleOriginMode: useCallback(() => setTheme(counterpart(current().id), true), []),
   };
 }

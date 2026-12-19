@@ -1,6 +1,6 @@
 import { Check, LayoutGrid } from 'lucide-react';
 import Card from './ui/Card';
-import { LIQUID, ORIGIN, PICKER_THEMES, isOrigin } from '../theme/themes';
+import { LIQUID, PAIRS, PICKER_THEMES, baseOf } from '../theme/themes';
 import BackgroundPicker from './BackgroundPicker';
 import OriginModeToggle from './OriginModeToggle';
 import { useAppTheme } from '../theme/useAppTheme';
@@ -31,11 +31,11 @@ export function RatioBar() {
 
 /** Carte des réglages : choix du thème, appliqué instantanément et mémorisé. */
 export default function ThemePicker() {
-  const { theme, setTheme, origin } = useAppTheme();
+  const { theme, setTheme } = useAppTheme();
   return (
     <Card
       title="Thème"
-      subtitle="Liquid Glass, design d'origine (jour / nuit) ou un thème 60 / 30 / 10. Le choix est mémorisé sur cet appareil."
+      subtitle="Liquid Glass, Crépuscule ou design d'origine (jour / nuit) ou un thème 60 / 30 / 10. Le choix est mémorisé sur cet appareil."
       action={
         <button onClick={() => navigate('themes')} className="btn-ghost shrink-0 !px-3 text-xs">
           <LayoutGrid size={14} /> Comparer
@@ -44,9 +44,9 @@ export default function ThemePicker() {
     >
       <div role="radiogroup" aria-label="Thème" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
         {PICKER_THEMES.map((t) => {
-          const active = t.id === ORIGIN ? origin : theme.id === t.id;
-          // Aperçu du design d'origine dans sa variante courante (jour ou nuit)
-          const id = t.id === ORIGIN && isOrigin(theme.id) ? theme.id : t.id;
+          const active = baseOf(theme.id) === t.id;
+          // Aperçu d'un thème jour / nuit dans sa variante courante
+          const id = PAIRS[t.id] && active ? theme.id : t.id;
           return (
             <button
               key={t.id}

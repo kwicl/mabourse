@@ -1,0 +1,139 @@
+/*
+ * Thème « Crépuscule » (crepuscule / crepuscule-nuit) : vagues orangées en fond, panneaux
+ * translucides bordeaux (nuit) ou pêche (jour), accent orange, texte Inter compact.
+ * Couleurs : tokens du thème (themes.js), sauf les teintes d'élément actif / popup propres au thème.
+ */
+[data-theme='crepuscule'] {
+  --cr-image: url('/bg-crepuscule-jour.svg');
+  --cr-active: 221 170 148; /* #DDAA94 */
+  --cr-popup: 242 210 191; /* #F2D2BF */
+  --cr-panel-alpha: 0.72;
+}
+[data-theme='crepuscule-nuit'] {
+  --cr-image: url('/bg-crepuscule-nuit.svg');
+  --cr-active: 58 36 38; /* #3A2426 */
+  --cr-popup: 74 42 28; /* #4A2A1C */
+  --cr-panel-alpha: 0.78;
+}
+
+/* Texte : Inter, compact */
+html[data-theme^='crepuscule'] body,
+html[data-theme^='crepuscule'] .font-sans,
+html[data-theme^='crepuscule'] .font-serif,
+html[data-theme^='crepuscule'] input,
+html[data-theme^='crepuscule'] select,
+html[data-theme^='crepuscule'] textarea,
+html[data-theme^='crepuscule'] button {
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+html[data-theme^='crepuscule'] {
+  font-size: 15px;
+}
+html[data-theme^='crepuscule'] h1,
+html[data-theme^='crepuscule'] h2,
+html[data-theme^='crepuscule'] h3 {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+[data-theme^='crepuscule'] .label {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* Fond : calque fixe (aussi sur iOS) */
+html[data-theme^='crepuscule'] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--cr-image) center / cover no-repeat;
+}
+html[data-theme='crepuscule-nuit'] body::before {
+  background:
+    linear-gradient(180deg, rgb(var(--main) / 0.55) 0%, rgb(var(--main) / 0.2) 45%, rgb(var(--main) / 0.5) 100%),
+    var(--cr-image) center / cover no-repeat;
+}
+html[data-theme='crepuscule'] body::before {
+  background:
+    linear-gradient(180deg, rgb(var(--main) / 0.45) 0%, rgb(var(--main) / 0.1) 45%, rgb(var(--main) / 0.35) 100%),
+    var(--cr-image) center / cover no-repeat;
+}
+html[data-theme^='crepuscule'] body {
+  background-color: transparent;
+}
+
+/* Panneaux translucides */
+[data-theme^='crepuscule'] .glass {
+  background-color: rgb(var(--second) / var(--cr-panel-alpha));
+  border-color: rgb(var(--on-second) / 0.08);
+  border-radius: 1.1rem;
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow: 0 18px 40px -18px rgb(var(--shadow) / 0.6);
+}
+[data-theme^='crepuscule'] .input,
+[data-theme^='crepuscule'] .surface-second {
+  background-color: rgb(var(--cr-active) / 0.55);
+  border-color: rgb(var(--on-second) / 0.08);
+}
+[data-theme^='crepuscule'] select.input option {
+  background-color: rgb(var(--second));
+}
+[data-theme^='crepuscule'] [role='dialog'] {
+  background-color: rgb(var(--cr-popup) / 0.92);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+[data-theme^='crepuscule'] .nav-bar {
+  background-color: rgb(var(--second) / 0.8);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+}
+[data-theme^='crepuscule'] .chip {
+  background-color: rgb(var(--cr-active) / 0.8);
+}
+[data-theme^='crepuscule'] .btn-ghost:hover {
+  background-color: rgb(var(--cr-active) / 0.8);
+}
+
+/* Bouton principal : orange plein, petit rayon */
+[data-theme^='crepuscule'] .btn-primary {
+  border-radius: 0.6rem;
+  background-color: rgb(var(--accent));
+  color: rgb(var(--on-accent));
+  font-weight: 600;
+}
+
+/* Navigation : élément actif en pavé teinté */
+[data-theme^='crepuscule'] aside nav button[aria-current='page'] {
+  background-color: rgb(var(--cr-active));
+  color: rgb(var(--fg));
+}
+[data-theme^='crepuscule'] aside nav button[aria-current='page'] svg,
+[data-theme^='crepuscule'] .nav-bubble-host > button[aria-current='page'] {
+  color: rgb(var(--accent-ink));
+}
+[data-theme^='crepuscule'] .nav-bubble__body {
+  background: rgb(var(--cr-active) / 0.9);
+  border: 1px solid rgb(var(--on-second) / 0.08);
+  box-shadow: none;
+}
+[data-theme^='crepuscule'] .nav-bubble__shine {
+  background: none;
+}
+
+/* Boutons « bulle d'eau » : orange plein */
+[data-theme^='crepuscule'] .water-glow {
+  color: rgb(var(--on-accent));
+}
+[data-theme^='crepuscule'] .water-glow::before {
+  background: rgb(var(--accent));
+  border: 1px solid rgb(var(--accent-hi) / 0.5);
+  box-shadow: 0 8px 20px -10px rgb(var(--accent) / 0.8);
+}
+[data-theme^='crepuscule'] .water-glow::after {
+  background: radial-gradient(ellipse at center, rgb(255 255 255 / 0.35), rgb(255 255 255 / 0) 70%);
+}

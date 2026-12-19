@@ -188,6 +188,115 @@ function importFeuille1() {
   return msg;
 }
 
+/* ---------- Fusion des catégories en double ---------- */
+
+/**
+ * Catégories en double : id retenu (slug du nom), nom retenu, ids fusionnés.
+ * Même liste que src/utils/categoryMerges.js (à garder identiques). Vaut pour dépenses et revenus.
+ */
+var CATEGORY_GROUPS = [
+  { id: 'appartements-kenitra', name: 'Appartements Kenitra', from: ['appartements-kenitra-icl', 'appartements-kenitra-ici', 'appartement-kenitra', 'appartement'] },
+  { id: 'appartement-casa', name: 'Appartement Casa', from: ['appartement-casa-icl'] },
+  { id: 'maison-et-frais-de-services', name: 'Maison et frais de services', from: ['maison-et-frais-de-service', 'entretien-maison'] },
+  { id: 'investissement', name: 'Investissement', from: ['investissement-icl', 'investissement-lot-sahel-icl', 'icl-sahel-87'] },
+  { id: 'vetements', name: 'Vêtements', from: ['vetements-et-habillement'] },
+  { id: 'villa-tamesna', name: 'villa tamesna', from: ['villa-camelia-icl', 'villa-camelia-ici'] },
+  { id: 'deplacement-de-travail', name: 'Déplacement de travail', from: ['deplacement'] },
+];
+
+/** Aperçu sans rien modifier : nombre de cellules qui changeraient (voir le journal). */
+function apercuFusionCategories() {
+  return fusionCategories_(false);
+}
+
+/**
+ * Applique la fusion au Sheet. Ne modifie que des noms et ids de catégorie :
+ *  - Feuille 1, colonne E (Catégorie) : nom remplacé par le nom retenu ;
+ *  - Transactions, colonne categoryId ; Budgets, colonne categoryId : id remplacé par l'id retenu ;
+ *  - Categories : doublons supprimés, catégorie retenue renommée (ou ajoutée si absente).
+ * Aucun montant, aucune date, aucune note n'est touché. Relançable sans effet.
+ */
+function fusionnerCategories() {
+  return fusionCategories_(true);
+}
+
+function fusionCategories_(apply) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var target = {};
+  var groups = {};
+  CATEGORY_GROUPS.forEach(function (g) {
+    groups[g.id] = g;
+    target[g.id] = g.id;
+    g.from.forEach(function (f) { target[f] = g.id; });
+  });
+  var report = [];
+
+  // Feuille 1 : colonne E (nom de catégorie), seules les cellules qui changent sont écrites
+  var src = ss.getSheetByName(IMPORT_SOURCE);
+  if (src && src.getLastRow() > 1) {
+    var range = src.getRange(2, 5, src.getLastRow() - 1, 1);
+    var names = range.getValues();
+    var formulas = range.getFormulas();
+    var n = 0;
+    names.forEach(function (r, i) {
+      var name = String(r[0] || '').trim();
+      var id = target[slug_(name)];
+      if (!id || formulas[i][0] || name === groups[id].name) return;
+      n++;
+      if (apply) src.getRange(i + 2, 5).setValue(groups[id].name);
+    });
+    report.push(IMPORT_SOURCE + ' : ' + n + ' noms de catégorie');
+  }
+
+  // Transactions et Budgets : colonne categoryId
+  [['Transactions', SCHEMA.Transactions.indexOf('categoryId')], ['Budgets', SCHEMA.Budgets.indexOf('categoryId')]].forEach(function (s) {
+    var sh = ss.getSheetByName(s[0]);
+    if (!sh || sh.getLastRow() < 2) return;
+    var range = sh.getRange(2, s[1] + 1, sh.getLastRow() - 1, 1);
+    var ids = range.getValues();
+    var n = 0;
+    var out = ids.map(function (r) {
+      var id = String(r[0]);
+      var t = target[id];
+      if (t && t !== id) { n++; return [t]; }
+      return [r[0]];
+    });
+    if (apply && n) range.setValues(out);
+    report.push(s[0] + ' : ' + n + ' catégories');
+  });
+
+  // Categories : un seul exemplaire par type, au nom retenu
+  var cs = ss.getSheetByName('Categories');
+  if (cs && cs.getLastRow() > 1) {
+    var width = SCHEMA.Categories.length;
+    var rows = cs.getRange(2, 1, cs.getLastRow() - 1, width).getValues().filter(function (r) { return r[0] !== ''; });
+    var kept = [];
+    var seen = {};
+    rows.forEach(function (r) {
+      var id = target[String(r[0])] || String(r[0]);
+      var key = r[2] + ':' + id;
+      if (seen[key]) return;
+      var own = rows.filter(function (x) { return x[2] === r[2] && String(x[0]) === id; })[0];
+      var row = (own || r).slice();
+      row[0] = id;
+      if (groups[id]) row[1] = groups[id].name;
+      seen[key] = true;
+      kept.push(row);
+    });
+    report.push('Categories : ' + rows.length + ' -> ' + kept.length + ' lignes');
+    if (apply) rewrite_(cs, width, kept);
+  }
+
+  var msg = (apply ? 'Fusion appliquée. ' : 'Aperçu (rien modifié). ') + report.join(' ; ');
+  Logger.log(msg);
+  return msg;
+}
+
+/** Même slug que importCategory_. */
+function slug_(name) {
+  return String(name).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
 function importDate_(v, tz) {
   if (v instanceof Date) return Utilities.formatDate(v, tz, 'yyyy-MM-dd');
   var s = String(v || '').trim();

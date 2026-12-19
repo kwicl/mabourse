@@ -7,6 +7,8 @@ import { useFinance } from '../context/FinanceContext';
 import Amount from '../components/ui/Amount';
 import PeriodPicker from '../components/PeriodPicker';
 import { usePeriod } from '../hooks/usePeriod';
+import ExplodedPie, { CategoryWeights } from '../components/charts/ExplodedPie';
+import { byCategoryRange } from '../utils/stats';
 
 export default function Transactions({ onEdit }) {
   const { transactions, categories, accounts } = useFinance();
@@ -39,6 +41,9 @@ export default function Transactions({ onEdit }) {
     { income: 0, expense: 0, invested: 0 },
   );
 
+  // Dépenses par catégorie de la sélection (période + filtres), investissements exclus
+  const byCat = useMemo(() => byCategoryRange(filtered, categories, from, to), [filtered, categories, from, to]);
+
   const hasFilters = type !== 'all' || cat || acc || q;
   const reset = () => {
     setType('all');
@@ -50,11 +55,32 @@ export default function Transactions({ onEdit }) {
   const [limit, setLimit] = useState(60);
 
   return (
-    <div className="flex flex-col gap-5">
-      <PeriodPicker />
+    <div className="flex flex-col gap-3">
+      <PeriodPicker compact />
 
-      <Card>
-        <div className="flex flex-col gap-4">
+      {/* Totaux de la sélection (période + filtres) */}
+      <div className="grid grid-cols-3 gap-2" aria-label="Totaux">
+        <div className="glass px-3 py-2.5">
+          <div className="label">Dépenses</div>
+          <Amount value={totals.expense} sign="−" animate className="num mt-0.5 block text-lg font-semibold text-error sm:text-xl" />
+        </div>
+        <div className="glass px-3 py-2.5">
+          <div className="label">Revenus</div>
+          <Amount value={totals.income} sign="+" animate className="num mt-0.5 block text-lg font-semibold text-success sm:text-xl" />
+        </div>
+        <div className="glass px-3 py-2.5">
+          <div className="label">Solde</div>
+          <Amount
+            value={Math.abs(totals.income - totals.expense)}
+            sign={totals.income - totals.expense < 0 ? '−' : '+'}
+            animate
+            className={`num mt-0.5 block text-lg font-semibold sm:text-xl ${totals.income - totals.expense < 0 ? 'text-error' : 'text-fg'}`}
+          />
+        </div>
+      </div>
+
+      <Card className="!p-4 sm:!p-5">
+        <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Segmented
               value={type}
@@ -91,8 +117,6 @@ export default function Transactions({ onEdit }) {
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
             <span className="text-fg-muted">{filtered.length} opérations</span>
-            <span className="num text-success">+<Amount value={totals.income} /></span>
-            <span className="num text-error">−<Amount value={totals.expense} /></span>
             {totals.invested > 0 && (
               <span className="num text-accent" title="Investissements : hors dépenses">
                 Investi <Amount value={totals.invested} />
@@ -107,7 +131,16 @@ export default function Transactions({ onEdit }) {
         </div>
       </Card>
 
-      <Card>
+      {(type === 'all' || type === 'expense') && byCat.length > 0 && (
+        <Card title="Dépenses par catégorie" subtitle={`${byCat.length} catégories · poids dans le total des dépenses`} className="!p-4 sm:!p-5">
+          <div className="grid items-center gap-5 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+            <ExplodedPie data={byCat} />
+            <CategoryWeights data={byCat} />
+          </div>
+        </Card>
+      )}
+
+      <Card className="!p-4 sm:!p-5">
         <TransactionList transactions={filtered.slice(0, limit)} onSelect={onEdit} empty="Aucune opération ne correspond aux filtres." />
         {filtered.length > limit && (
           <div className="mt-4 flex justify-center">
