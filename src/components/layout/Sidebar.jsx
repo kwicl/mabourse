@@ -10,9 +10,9 @@ import OriginModeToggle from '../OriginModeToggle';
 export const NAV = [
   { id: 'dashboard', label: 'MiZanya', short: 'Accueil', icon: LayoutGrid },
   { id: 'transactions', label: 'Opérations', short: 'Opérations', icon: ArrowLeftRight },
+  { id: 'stats', label: 'Statistiques', short: 'Stats', icon: BarChart3 },
   { id: 'wealth', label: 'Patrimoine', short: 'Patrimoine', icon: Landmark },
   { id: 'budgets', label: 'Budgets', short: 'Budgets', icon: Target },
-  { id: 'stats', label: 'Statistiques', short: 'Stats', icon: BarChart3 },
   { id: 'settings', label: 'Réglages', short: 'Réglages', icon: Settings },
 ];
 
@@ -95,10 +95,10 @@ export function MobileNav({ route, onAdd }) {
       ))}
       <button
         onClick={onAdd}
-        className="water-glow water-blob flex h-11 w-11 items-center justify-center rounded-full transition-all duration-300 ease-out active:scale-95"
+        className="water-glow water-blob water-stretch flex h-11 w-11 items-center justify-center rounded-full transition-all duration-300 ease-out active:scale-95"
         aria-label="Nouvelle opération"
       >
-        <Plus size={20} />
+        <Plus size={20} className="water-plus" />
       </button>
       {items.slice(half).map((n) => (
         <MobileItem key={n.id} item={n} active={route === n.id} />

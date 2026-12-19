@@ -1,5 +1,6 @@
 /**
  * Caisse enregistreuse ancienne : son synthétisé (Web Audio, aucun fichier) + signal d'animation.
+ * Le son se mélange à la musique en cours sans l'interrompre (voir shareAudio).
  * Les montants avec `animate` ne défilent que juste après un enregistrement (pas lors d'un changement de période).
  */
 
@@ -7,49 +8,32 @@ let ctx = null;
 let lastRing = 0;
 const WINDOW_MS = 5000;
 
-let unlocked = false;
-
-/** WAV silencieux très court (généré, aucun fichier). */
-function silentWavUrl() {
-  const n = 800;
-  const buf = new ArrayBuffer(44 + n * 2);
-  const v = new DataView(buf);
-  const w = (o, str) => [...str].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
-  w(0, 'RIFF');
-  v.setUint32(4, 36 + n * 2, true);
-  w(8, 'WAVEfmt ');
-  v.setUint32(16, 16, true);
-  v.setUint16(20, 1, true);
-  v.setUint16(22, 1, true);
-  v.setUint32(24, 8000, true);
-  v.setUint32(28, 16000, true);
-  v.setUint16(32, 2, true);
-  v.setUint16(34, 16, true);
-  w(36, 'data');
-  v.setUint32(40, n * 2, true);
-  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
-}
+let idle = null;
 
 /**
- * iOS : le Web Audio est coupé par l'interrupteur silencieux et joue bas tant que la session
- * audio n'est pas en « lecture ». On la passe en lecture (Safari 17+) et, pour les versions
- * plus anciennes, on joue une fois un son HTML silencieux pendant le geste, ce qui a le même effet.
+ * Le son ne doit jamais couper la musique (voiture, Bluetooth, autre appli) :
+ *  - iOS / Safari 17+ : session audio « ambient », mélangée aux autres sons au lieu de les arrêter ;
+ *  - aucun son HTML (<audio>) n'est joué, il prendrait la main sur la musique ;
+ *  - le contexte audio est mis en pause juste après le son, pour rendre la main au système.
  */
-function unlockIOS() {
-  if (unlocked) return;
-  unlocked = true;
+function shareAudio() {
   try {
-    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    if (navigator.audioSession) navigator.audioSession.type = 'ambient';
   } catch {
     /* ignore */
   }
-  try {
-    const a = new Audio(silentWavUrl());
-    a.setAttribute('playsinline', '');
-    a.play()?.catch(() => {});
-  } catch {
-    /* ignore */
-  }
+}
+
+/** Remet le contexte en veille une fois le son terminé (libère la sortie audio). */
+function releaseSoon(ms) {
+  clearTimeout(idle);
+  idle = setTimeout(() => {
+    try {
+      if (ctx && ctx.state === 'running') ctx.suspend();
+    } catch {
+      /* ignore */
+    }
+  }, ms);
 }
 
 /** À appeler pendant le geste utilisateur (avant tout await) pour débloquer l'audio sur mobile. */
@@ -57,8 +41,9 @@ export function primeAudio() {
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    unlockIOS();
+    shareAudio();
     if (!ctx) ctx = new AC();
+    clearTimeout(idle);
     if (ctx.state === 'suspended') ctx.resume();
   } catch {
     /* audio indisponible */
@@ -213,6 +198,8 @@ export function ringRegister() {
     // Ding + tiroir
     bell(c, out, t0 + 0.64);
     drawer(c, out, t0 + 0.68);
+    // Fin du son (ding de 1,6 s) : sortie audio rendue au système
+    releaseSoon(3200);
   } catch {
     /* audio indisponible */
   }

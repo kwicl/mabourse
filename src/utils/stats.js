@@ -171,3 +171,18 @@ export function monthlySeries(transactions, count = 6) {
     return { key, ...monthTotals(transactions, key) };
   });
 }
+
+/** Revenus / dépenses de chaque mois entre deux mois (inclus), au format AAAA-MM. */
+export function monthlySeriesBetween(transactions, fromKey, toKey) {
+  const out = [];
+  for (let key = fromKey; key <= toKey && out.length < 600; key = shiftMonth(key, 1)) {
+    out.push({ key, ...monthTotals(transactions, key) });
+  }
+  return out;
+}
+
+/** Années (décroissantes) qui ont au moins une opération, sans dépasser l'année en cours. */
+export function yearsWithData(transactions) {
+  const now = todayISO().slice(0, 4);
+  return [...new Set(transactions.map((t) => String(t.date).slice(0, 4)).filter((y) => /^\d{4}$/.test(y) && y <= now))].sort().reverse();
+}

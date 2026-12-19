@@ -158,3 +158,86 @@
     backdrop-filter: none;
   }
 }
+
+/*
+ * Bouton + : goutte très vivante qui s'étire fort sur les côtés, tantôt à gauche, tantôt à droite,
+ * le bord tiré s'effilant comme une goutte. L'icône reste presque fixe.
+ */
+.water-stretch::before {
+  animation:
+    water-stretch 2.4s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+.water-stretch.water-pop::before {
+  animation:
+    water-pop 0.75s cubic-bezier(0.2, 0.8, 0.2, 1),
+    water-morph 3.2s ease-in-out infinite;
+}
+.water-stretch::after {
+  animation: water-stretch-shine 2.4s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+.water-plus {
+  animation: water-plus 2.4s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+
+@keyframes water-stretch {
+  0%,
+  100% {
+    transform: translateX(0) scale(1, 1);
+    border-radius: 50%;
+  }
+  14% {
+    transform: translateX(-6px) scale(1.5, 0.74);
+    border-radius: 30% 50% 50% 30% / 50% 50% 50% 50%;
+  }
+  26% {
+    transform: translateX(1px) scale(0.84, 1.16);
+    border-radius: 50%;
+  }
+  40% {
+    transform: translateX(0) scale(1.07, 0.95);
+  }
+  56% {
+    transform: translateX(6px) scale(1.5, 0.74);
+    border-radius: 50% 30% 30% 50% / 50% 50% 50% 50%;
+  }
+  68% {
+    transform: translateX(-1px) scale(0.84, 1.16);
+    border-radius: 50%;
+  }
+  82% {
+    transform: translateX(0) scale(1.07, 0.95);
+  }
+}
+@keyframes water-stretch-shine {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scaleX(1);
+  }
+  14% {
+    transform: translate3d(-5px, 1px, 0) scaleX(1.4);
+  }
+  56% {
+    transform: translate3d(4px, 1px, 0) scaleX(1.4);
+  }
+}
+@keyframes water-plus {
+  0%,
+  40%,
+  82%,
+  100% {
+    transform: translateX(0);
+  }
+  14% {
+    transform: translateX(-1.5px);
+  }
+  56% {
+    transform: translateX(1.5px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .water-stretch::before,
+  .water-stretch::after,
+  .water-plus {
+    animation-duration: 6s;
+  }
+}

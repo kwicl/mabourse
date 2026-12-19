@@ -13,3 +13,5 @@ Photos libres (CC0, domaine public ou CC BY, via Openverse et Wikimedia Commons 
 - loisirs.jpg : File:Popcorn at the cinema.jpg (cc by-sa 4.0, Gaunti Recipes) https://commons.wikimedia.org/wiki/File:Popcorn_at_the_cinema.jpg
 
 Photos personnelles (fournies par l'utilisateur) : alimentation, appartement-casa, appartement-kenitra, education, sante, villa.
+
+- epargne.jpg : File:Münster, Domplatz, Sparschwein -- 2022 -- 0863.jpg (cc by-sa 4.0, Dietmar Rabich) https://commons.wikimedia.org/wiki/File:M%C3%BCnster,_Domplatz,_Sparschwein_--_2022_--_0863.jpg

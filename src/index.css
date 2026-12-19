@@ -326,3 +326,45 @@
 .xp-slice {
   animation: xp-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+/* Zone épargne / déficit entre les courbes revenus et dépenses : apparaît après le tracé */
+@keyframes ml-band-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.ml-band {
+  animation: ml-band-in 0.45s ease-out 0.75s both;
+}
+
+/* Meilleur mois : confettis qui scintillent et « Bravo ! » qui rebondit */
+@keyframes confetto-twinkle {
+  0%,
+  100% {
+    opacity: 0.95;
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    opacity: 0.45;
+    transform: translateY(3px) rotate(25deg);
+  }
+}
+.confetto {
+  animation: confetto-twinkle 2.4s ease-in-out infinite;
+}
+@keyframes best-bravo {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+.best-bravo {
+  animation: best-bravo 1.6s ease-in-out infinite;
+  transform-box: fill-box;
+}

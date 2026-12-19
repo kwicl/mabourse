@@ -30,37 +30,105 @@
   cursor: grabbing;
 }
 
-/* La plaque : face bombée, tranche extrudée couleur accent, ombre portée */
+/* La goutte d'eau : verre translucide bombé, bord qui ondule, reflets qui glissent en continu */
 .spent-slab {
   position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 10px;
   height: 50px;
-  padding: 0 8px 0 7px;
-  border-radius: 17px;
-  border: 1px solid rgb(var(--accent-hi) / 0.65);
+  padding: 0 10px 0 7px;
+  border-radius: 26px 24px 25px 27px / 25px 27px 24px 26px;
+  border: 1px solid rgb(255 255 255 / 0.55);
   background:
-    linear-gradient(170deg, rgb(255 255 255 / 0.17), transparent 48%, rgb(0 0 0 / 0.12)),
-    rgb(var(--second));
+    radial-gradient(120% 90% at 30% 0%, rgb(255 255 255 / 0.42), transparent 55%),
+    radial-gradient(90% 80% at 80% 120%, rgb(var(--accent) / 0.28), transparent 70%),
+    rgb(var(--second) / 0.38);
+  -webkit-backdrop-filter: blur(14px) saturate(1.6);
+  backdrop-filter: blur(14px) saturate(1.6);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.4),
-    inset 0 -3px 6px rgb(0 0 0 / 0.16),
-    0 1px 0 rgb(var(--accent)),
-    0 2px 0 rgb(var(--accent)),
-    0 3px 0 rgb(var(--accent) / 0.85),
-    0 4px 0 rgb(var(--shadow)),
-    0 5px 0 rgb(var(--shadow) / 0.8),
-    0 14px 22px -6px rgb(0 0 0 / 0.55),
-    0 8px 26px -10px rgb(var(--accent) / 0.8);
-  transform: rotateX(9deg) rotateY(var(--tilt, 0deg));
+    inset 0 1.5px 1px rgb(255 255 255 / 0.75),
+    inset 0 -6px 12px rgb(var(--accent) / 0.22),
+    inset 6px 0 10px -6px rgb(255 255 255 / 0.35),
+    0 10px 24px -8px rgb(0 0 0 / 0.35),
+    0 6px 22px -10px rgb(var(--accent) / 0.7);
+  transform: rotateX(6deg) rotateY(var(--tilt, 0deg));
   transform-style: preserve-3d;
   transition: transform 0.25s ease-out, height 0.25s ease-out, outline-color 0.2s;
   outline: 2px solid transparent;
   outline-offset: 7px;
+  animation: spent-drop 5.5s ease-in-out infinite;
+}
+/* Reflet qui balaie la goutte */
+.spent-slab::before {
+  content: '';
+  position: absolute;
+  inset: -40% auto -40% -60%;
+  z-index: -1;
+  width: 45%;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.45), transparent);
+  transform: skewX(-18deg);
+  animation: spent-shine 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+/* Point de lumière en haut à gauche, qui respire */
+.spent-slab::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 18%;
+  z-index: -1;
+  width: 34%;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0) 70%);
+  animation: spent-glint 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes spent-drop {
+  0%,
+  100% {
+    border-radius: 26px 24px 25px 27px / 25px 27px 24px 26px;
+  }
+  33% {
+    border-radius: 23px 28px 26px 24px / 27px 24px 27px 25px;
+  }
+  66% {
+    border-radius: 28px 25px 23px 26px / 24px 26px 25px 28px;
+  }
+}
+@keyframes spent-shine {
+  0%,
+  15% {
+    left: -60%;
+  }
+  60%,
+  100% {
+    left: 130%;
+  }
+}
+@keyframes spent-glint {
+  0%,
+  100% {
+    opacity: 0.9;
+    transform: translateX(0) scaleX(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: translateX(6px) scaleX(0.85);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spent-slab,
+  .spent-slab::before,
+  .spent-slab::after {
+    animation-duration: 12s;
+  }
 }
 .spent.is-moving .spent-slab {
-  transform: rotateX(16deg) rotateY(var(--tilt, 0deg)) scale(1.07);
+  transform: rotateX(12deg) rotateY(var(--tilt, 0deg)) scale(1.07);
 }
 .spent.will-snap .spent-slab,
 .spent:focus-visible .spent-slab {
@@ -83,7 +151,18 @@
     0 2px 0 rgb(var(--shadow)),
     0 5px 8px rgb(0 0 0 / 0.35);
   transform: translateZ(16px);
-  animation: spent-spin 0.85s cubic-bezier(0.22, 0.9, 0.24, 1);
+  animation:
+    spent-spin 0.85s cubic-bezier(0.22, 0.9, 0.24, 1),
+    spent-bob 2.8s ease-in-out 0.85s infinite;
+}
+@keyframes spent-bob {
+  0%,
+  100% {
+    transform: translateZ(16px) translateY(0);
+  }
+  50% {
+    transform: translateZ(16px) translateY(-2px);
+  }
 }
 .spent-coin svg {
   width: 17px;
