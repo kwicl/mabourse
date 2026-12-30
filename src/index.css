@@ -408,6 +408,7 @@
     opacity: 0.28;
   }
 }
+/* Graphiques, or et frise : animés même si le téléphone réduit les animations (demande de l'utilisateur) */
 /* Pas encore à l'écran : les animations attendent (voir InView.jsx) */
 .await-view,
 .await-view * {
@@ -444,18 +445,6 @@
 .view-in li:nth-child(5) { animation-delay: 0.2s; }
 .view-in li:nth-child(6) { animation-delay: 0.25s; }
 .view-in li:nth-child(n + 7) { animation-delay: 0.3s; }
-@media (prefers-reduced-motion: reduce) {
-  .view-in,
-  .view-in li,
-  .view-in .grow-x,
-  .chart-reveal,
-  .bars-rise,
-  .line-draw,
-  .ribbon-dim,
-  .ribbon-lit {
-    animation: none;
-  }
-}
 
 /* Investissements : la tige pousse, la pièce tombe et rebondit, la ligne d'argent se déroule */
 @keyframes invest-stem {
@@ -493,13 +482,6 @@
 .invest-line {
   animation: reveal-right 1.4s cubic-bezier(0.45, 0, 0.2, 1) backwards;
 }
-@media (prefers-reduced-motion: reduce) {
-  .invest-stem,
-  .invest-coin,
-  .invest-line {
-    animation: none;
-  }
-}
 
 /* Barres par période : les montants apparaissent une fois les barres poussées */
 .bar-number {
@@ -508,13 +490,6 @@
 @keyframes fade-in-late {
   from {
     opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .bar-number,
-  .xp-label,
-  .xp-slice {
-    animation: none;
   }
 }
 
@@ -534,11 +509,6 @@
   transform-box: fill-box;
   transform-origin: center;
   animation: diamond-spark 4.5s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .diamond-spark {
-    animation: none;
-  }
 }
 
 /* Frise du patrimoine : lignes tracées, tiges qui montent, points qui éclosent ; les plus gros ondulent */
@@ -574,12 +544,12 @@
 }
 @keyframes wtl-ripple {
   0%,
-  45%,
+  80%,
   to {
     transform: scale(1);
   }
-  20% {
-    transform: scale(0.45);
+  40% {
+    transform: scale(0.3);
   }
 }
 @keyframes wtl-tip {
@@ -611,23 +581,11 @@
   animation: wtl-wave 2.4s ease-out infinite backwards;
 }
 .wtl-ripple {
-  animation: wtl-ripple 3.6s ease-in-out infinite;
+  animation: wtl-ripple 2.6s ease-in-out infinite;
 }
 .wtl-tip {
   animation: wtl-tip 0.18s ease-out;
 }
 .wtl-fade {
   transition: opacity 0.2s ease;
-}
-@media (prefers-reduced-motion: reduce) {
-  .wtl-axis,
-  .wtl-stem,
-  .wtl-dot,
-  .wtl-ripple,
-  .wtl-tip {
-    animation: none;
-  }
-  .wtl-wave {
-    display: none;
-  }
 }

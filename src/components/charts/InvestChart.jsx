@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { Bar, CartesianGrid, ComposedChart, Line, Tooltip, XAxis, YAxis } from 'recharts';
 import ChartBox from './ChartBox';
 import ChartTooltip from './ChartTooltip';
@@ -14,18 +14,44 @@ export const GOLD_STOPS = ['#8A5F08', '#D9A21B', '#FFF0B3', '#D9A21B', '#8A5F08'
 export const SILVER_STOPS = ['#66717F', '#A3AEBB', '#F4F7FA', '#A3AEBB', '#66717F'];
 const SHEEN = 220; // largeur d'un reflet, en px
 
-const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-/** Dégradé métallique dont le reflet glisse en continu (repère en px : marche aussi sur un trait plat). */
+/**
+ * Dégradé métallique dont le reflet glisse en continu (repère en px : marche aussi sur un trait plat).
+ * Animé image par image : Safari sur iPhone ne rejoue pas de façon fiable un dégradé animé en SMIL.
+ * Arrêté quand le graphique sort de l'écran.
+ */
 export function Metal({ id, stops, seconds, span = SHEEN, slope = 0.35 }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    const svg = el?.ownerSVGElement;
+    if (!svg) return undefined;
+    let raf = 0;
+    let last = 0;
+    const tick = (now) => {
+      raf = requestAnimationFrame(tick);
+      if (now - last < 30) return; // une trentaine d'images par seconde suffit
+      last = now;
+      const d = ((now / 1000 / seconds) % 1) * span;
+      el.setAttribute('gradientTransform', `translate(${d.toFixed(1)} ${(d * slope).toFixed(1)})`);
+    };
+    const start = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(tick);
+    };
+    const io = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(([e]) => (e.isIntersecting ? start() : cancelAnimationFrame(raf)));
+    if (io) io.observe(svg);
+    else start();
+    return () => {
+      io?.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, [seconds, span, slope]);
+  // Le motif doit se répéter à l'identique après un glissement de (span, span × slope)
   return (
-    <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2={span} y2={span * slope} spreadMethod="repeat">
+    <linearGradient ref={ref} id={id} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2={span} y2={span * slope} spreadMethod="repeat">
       {stops.map((c, i) => (
         <stop key={i} offset={i / (stops.length - 1)} stopColor={c} />
       ))}
-      {!reduced() && (
-        <animateTransform attributeName="gradientTransform" type="translate" from="0 0" to={`${span} ${span * slope}`} dur={`${seconds}s`} repeatCount="indefinite" />
-      )}
     </linearGradient>
   );
 }
