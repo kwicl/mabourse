@@ -4,16 +4,19 @@ import Card from './ui/Card';
 import Amount from './ui/Amount';
 import Segmented from './ui/Segmented';
 import DailyChart from './charts/DailyChart';
+import InvestChart, { GOLD, SILVER } from './charts/InvestChart';
 import ChartTooltip from './charts/ChartTooltip';
 import { CategoryWeights } from './charts/ExplodedPie';
 import { useChartTheme } from '../hooks/useChartTheme';
 import { byCategoryRange, isSpending } from '../utils/stats';
+import { NATURES, parseInvestmentNote } from '../utils/investments';
 import { compact, dayLabel, monthKey, monthLabel, relativeDayLabel } from '../utils/format';
 
 const VIEWS = [
   { value: 'total', label: 'Totales' },
   { value: 'category', label: 'Par catégorie' },
   { value: 'day', label: 'Par jour' },
+  { value: 'invest', label: <>Invest<span className="hidden sm:inline">issements</span></> },
 ];
 const TOP = 6; // catégories distinguées dans les barres, le reste va dans « Autres »
 const DAYS_STEP = 7; // jours affichés d'un coup dans la vue « Par jour »
@@ -94,7 +97,7 @@ function DayList({ spending, cats }) {
               <span className="serif shrink-0 text-[16px]"><Amount value={d.total} /></span>
             </div>
             <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-fg/10">
-              <div className="flex h-full overflow-hidden rounded-full" style={{ width: `${(d.total / max) * 100}%` }}>
+              <div className="grow-x flex h-full overflow-hidden rounded-full" style={{ width: `${(d.total / max) * 100}%` }}>
                 {d.parts.map((p) => (
                   <span key={p.id} className="h-full" style={{ width: `${(p.value / d.total) * 100}%`, background: p.color }} />
                 ))}
@@ -120,10 +123,54 @@ function DayList({ spending, cats }) {
   );
 }
 
+/** Investissements de la période : pièces d'or (achats) et ligne d'argent (cumul), puis la liste. */
+function InvestView({ daily, investments }) {
+  const data = useMemo(() => {
+    const byDay = {};
+    for (const t of investments) byDay[t.date] = (byDay[t.date] || 0) + (Number(t.amount) || 0);
+    let cumul = 0;
+    let order = 0;
+    return daily.map(({ date }) => {
+      const invest = byDay[date] || 0;
+      cumul += invest;
+      return { date, invest, cumul, order: invest ? order++ : 0 };
+    });
+  }, [daily, investments]);
+
+  if (!investments.length) return <p className="py-8 text-center text-sm text-fg-muted">Aucun investissement sur cette période.</p>;
+  return (
+    <>
+      <div className="mb-2 flex gap-4 text-xs text-fg-muted">
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: GOLD }} />Investi ce jour</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-1 w-4 rounded-full" style={{ background: SILVER }} />Cumul</span>
+      </div>
+      <InvestChart data={data} />
+      <ul className="mt-5 flex flex-col gap-3">
+        {[...investments].sort((a, b) => b.date.localeCompare(a.date)).map((t) => {
+          const info = parseInvestmentNote(t.note);
+          return (
+            <li key={t.id} className="flex items-center gap-3 text-sm">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: GOLD }} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{info?.name || t.note || 'Investissement'}</span>
+                <span className="text-xs text-fg-muted">
+                  {dayLabel(t.date)}
+                  {info && ` · ${NATURES.find((x) => x.id === info.nature)?.label}`}
+                </span>
+              </span>
+              <span className="serif shrink-0 text-[16px]"><Amount value={Number(t.amount) || 0} /></span>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
 /** Pastilles de catégories : une seule choisie à la fois, un second toucher la retire. */
 function CategoryChips({ cats, value, onChange }) {
   return (
-    <div role="group" aria-label="Afficher une catégorie sur la courbe" className="mb-4 flex gap-2 overflow-x-auto pb-1 sm:mr-[200px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div role="group" aria-label="Afficher une catégorie sur la courbe" className="mb-4 flex gap-2 overflow-x-auto pb-1 sm:mr-[135px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {cats.map((c) => {
         const on = c.id === value;
         return (
@@ -148,15 +195,24 @@ function CategoryChips({ cats, value, onChange }) {
 }
 
 /**
- * Dépenses quotidiennes de l'accueil, en trois vues : totales, par catégorie, par jour.
+ * Dépenses quotidiennes de l'accueil, en quatre vues : totales, par catégorie, par jour,
+ * et les investissements (comptés à part des dépenses).
  * `daily` : [{ date, expense }], un élément par jour de la période affichée.
  */
 export default function DailySpending({ daily, transactions, categories, label }) {
   const [view, setView] = useState('total');
+  // Sens du glissement : la nouvelle vue arrive du côté du bouton touché
+  const [dir, setDir] = useState(1);
+  const changeView = (next) => {
+    const at = (v) => VIEWS.findIndex((o) => o.value === v);
+    setDir(at(next) >= at(view) ? 1 : -1);
+    setView(next);
+  };
   const [picked, setPicked] = useState(null); // catégorie mise en avant sur la courbe totale
   const from = daily[0]?.date;
   const to = daily[daily.length - 1]?.date;
   const spending = useMemo(() => transactions.filter((t) => isSpending(t) && t.date >= from && t.date <= to), [transactions, from, to]);
+  const investments = useMemo(() => transactions.filter((t) => t.type === 'expense' && t.invest && t.date >= from && t.date <= to), [transactions, from, to]);
   const cats = useMemo(() => byCategoryRange(spending, categories, from, to), [spending, categories, from, to]);
   // Catégorie absente de la période : on revient au total
   const selected = view === 'total' ? (cats.find((c) => c.id === picked) ?? null) : null;
@@ -166,8 +222,13 @@ export default function DailySpending({ daily, transactions, categories, label }
     for (const t of spending) if (t.categoryId === selected.id) byDay[t.date] = (byDay[t.date] || 0) + (Number(t.amount) || 0);
     return daily.map((d) => ({ ...d, cat: byDay[d.date] || 0 }));
   }, [daily, spending, selected]);
-  const total = selected ? selected.value : daily.reduce((s, d) => s + (d.expense || 0), 0);
-  const subtitle = { total: selected ? selected.name : 'Dépenses de chaque jour', category: 'Répartition par catégorie', day: 'Détail jour par jour' }[view];
+  const total =
+    view === 'invest'
+      ? investments.reduce((s, t) => s + (Number(t.amount) || 0), 0)
+      : selected
+        ? selected.value
+        : daily.reduce((s, d) => s + (d.expense || 0), 0);
+  const subtitle = { total: selected ? selected.name : 'Dépenses de chaque jour', category: 'Répartition par catégorie', day: 'Détail jour par jour', invest: 'Investissements' }[view];
 
   return (
     <Card
@@ -189,28 +250,36 @@ export default function DailySpending({ daily, transactions, categories, label }
           alt=""
           aria-hidden="true"
           loading="lazy"
-          className={`pointer-events-none boat-photo absolute right-1 top-[212px] -z-10 w-[215px] select-none transition-opacity duration-500 sm:right-2 sm:top-1 sm:w-[300px] ${view === 'total' ? 'opacity-90' : 'opacity-30'} ${mode === 'clair' ? 'dark:hidden' : 'hidden dark:block'}`}
+          className={`pointer-events-none boat-photo absolute right-1 top-[212px] -z-10 w-[150px] select-none transition-opacity duration-500 sm:right-2 sm:top-14 sm:w-[205px] ${view === 'total' ? 'opacity-90' : view === 'invest' ? 'opacity-0 sm:opacity-30' : 'opacity-30'} ${mode === 'clair' ? 'dark:hidden' : 'hidden dark:block'}`}
         />
       ))}
       <div className="-mt-1 mb-4 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <Segmented size="sm" value={view} onChange={setView} options={VIEWS} />
+        <Segmented size="sm" value={view} onChange={changeView} options={VIEWS} />
       </div>
-      {view === 'total' && (
-        <>
-          {cats.length > 0 && <CategoryChips cats={cats} value={selected?.id} onChange={setPicked} />}
-          <DailyChart data={curve} height={280} highlight={selected} />
-        </>
-      )}
-      {view !== 'total' && !cats.length && <p className="py-8 text-center text-sm text-fg-muted">Aucune dépense sur cette période.</p>}
-      {view === 'category' && cats.length > 0 && (
-        <>
-          <CategoryBars daily={daily} spending={spending} cats={cats} />
-          <div className="mt-5">
-            <CategoryWeights data={cats} />
-          </div>
-        </>
-      )}
-      {view === 'day' && cats.length > 0 && <DayList key={`${from}-${to}`} spending={spending} cats={cats} />}
+      {/* key : l'animation d'entrée se rejoue à chaque changement de vue ou de période */}
+      <div key={`${view}-${from}-${to}`} className="view-in" style={{ '--dx': `${dir * 32}px` }}>
+        {view === 'total' && (
+          <>
+            {cats.length > 0 && <CategoryChips cats={cats} value={selected?.id} onChange={setPicked} />}
+            <div className="chart-reveal">
+              <DailyChart data={curve} height={280} highlight={selected} />
+            </div>
+          </>
+        )}
+        {(view === 'category' || view === 'day') && !cats.length && <p className="py-8 text-center text-sm text-fg-muted">Aucune dépense sur cette période.</p>}
+        {view === 'category' && cats.length > 0 && (
+          <>
+            <div className="bars-rise">
+              <CategoryBars daily={daily} spending={spending} cats={cats} />
+            </div>
+            <div className="mt-5">
+              <CategoryWeights data={cats} />
+            </div>
+          </>
+        )}
+        {view === 'day' && cats.length > 0 && <DayList key={`${from}-${to}`} spending={spending} cats={cats} />}
+        {view === 'invest' && <InvestView daily={daily} investments={investments} />}
+      </div>
     </Card>
   );
 }

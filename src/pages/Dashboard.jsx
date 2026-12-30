@@ -4,6 +4,7 @@ import Card from '../components/ui/Card';
 import KpiCard from '../components/KpiCard';
 import BalanceChart, { seriesColors } from '../components/charts/BalanceChart';
 import DailySpending from '../components/DailySpending';
+import PeriodBars from '../components/PeriodBars';
 import { useChartTheme } from '../hooks/useChartTheme';
 import CategoryDonut from '../components/charts/CategoryDonut';
 import TransactionList from '../components/transactions/TransactionList';
@@ -228,6 +229,9 @@ export default function Dashboard({ onEdit }) {
 
       {/* Dépenses quotidiennes : juste sous les cases de soldes */}
       <DailySpending daily={s.daily} transactions={transactions} categories={categories} label={chartLabel} />
+
+      {/* Une barre par mois : dépenses, épargne, revenus et investissements */}
+      <PeriodBars transactions={transactions} range={r} label={period.label} hidden={hidePrivate} />
 
       <Card
         title="Évolution du solde"

@@ -33,5 +33,6 @@ export function useChartTheme() {
     warning: s.warningGfx,
     ramp: t.ramp,
     other: t.other,
+    types: t.types,
   };
 }

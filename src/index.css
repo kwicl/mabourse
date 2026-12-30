@@ -296,22 +296,6 @@
   animation: tl-swap 0.35s ease-out both;
 }
 
-/* Frise des investissements : noms et repères qui clignotent doucement (≤ 1 fois / s, sans flash) */
-@keyframes inv-blink {
-  0%,
-  100% {
-    opacity: 1;
-    filter: drop-shadow(0 0 6px var(--inv-color, transparent));
-  }
-  50% {
-    opacity: 0.4;
-    filter: none;
-  }
-}
-.inv-blink {
-  animation: inv-blink 1.6s ease-in-out infinite;
-}
-
 /* Parts éclatées (dépenses par catégorie) : chaque part apparaît en glissant depuis le centre */
 @keyframes xp-in {
   from {
@@ -375,4 +359,265 @@
   -webkit-mask-composite: source-in;
   mask-image: linear-gradient(to top, transparent, #000 24%), linear-gradient(to right, transparent, #000 4%);
   mask-composite: intersect;
+}
+
+/* Dépenses quotidiennes : transitions entre les vues, les périodes et les catégories */
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--dx, 0));
+  }
+}
+@keyframes reveal-right {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes reveal-up {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes ribbon-dim {
+  from {
+    opacity: 1;
+  }
+}
+@keyframes ribbon-lit {
+  from {
+    opacity: 0.28;
+  }
+}
+.view-in {
+  animation: view-in 0.45s cubic-bezier(0.22, 0.9, 0.24, 1) backwards;
+}
+.chart-reveal {
+  animation: reveal-right 0.9s cubic-bezier(0.45, 0, 0.2, 1) backwards;
+}
+.bars-rise {
+  animation: reveal-up 0.8s cubic-bezier(0.22, 0.9, 0.24, 1) backwards;
+}
+.line-draw {
+  animation: reveal-right 0.8s cubic-bezier(0.45, 0, 0.2, 1) backwards;
+}
+.ribbon-dim {
+  animation: ribbon-dim 0.5s ease-out;
+}
+.ribbon-lit {
+  animation: ribbon-lit 0.5s ease-out;
+}
+.view-in li {
+  animation: row-in 0.45s cubic-bezier(0.22, 0.9, 0.24, 1) backwards;
+}
+.view-in .grow-x {
+  transform-origin: left;
+  animation: grow-x 0.7s cubic-bezier(0.22, 0.9, 0.24, 1) 0.15s backwards;
+}
+.view-in li:nth-child(2) { animation-delay: 0.05s; }
+.view-in li:nth-child(3) { animation-delay: 0.1s; }
+.view-in li:nth-child(4) { animation-delay: 0.15s; }
+.view-in li:nth-child(5) { animation-delay: 0.2s; }
+.view-in li:nth-child(6) { animation-delay: 0.25s; }
+.view-in li:nth-child(n + 7) { animation-delay: 0.3s; }
+@media (prefers-reduced-motion: reduce) {
+  .view-in,
+  .view-in li,
+  .view-in .grow-x,
+  .chart-reveal,
+  .bars-rise,
+  .line-draw,
+  .ribbon-dim,
+  .ribbon-lit {
+    animation: none;
+  }
+}
+
+/* Investissements : la tige pousse, la pièce tombe et rebondit, la ligne d'argent se déroule */
+@keyframes invest-stem {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes invest-coin {
+  0% {
+    opacity: 0;
+    transform: translateY(-90px);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  72% {
+    transform: translateY(-14px);
+  }
+  86% {
+    transform: translateY(0);
+  }
+  94% {
+    transform: translateY(-4px);
+  }
+}
+.invest-stem {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: invest-stem 0.5s ease-out backwards;
+}
+.invest-coin {
+  animation: invest-coin 0.95s ease-in-out backwards;
+}
+.invest-line {
+  animation: reveal-right 1.4s cubic-bezier(0.45, 0, 0.2, 1) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .invest-stem,
+  .invest-coin,
+  .invest-line {
+    animation: none;
+  }
+}
+
+/* Barres par période : les montants apparaissent une fois les barres poussées */
+.bar-number {
+  animation: fade-in-late 0.4s ease-out 0.7s backwards;
+}
+@keyframes fade-in-late {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar-number {
+    animation: none;
+  }
+}
+
+/* Investissements : éclats de diamant qui scintillent sur l'or */
+@keyframes diamond-spark {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  45% {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+}
+.diamond-spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: diamond-spark 4.5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .diamond-spark {
+    animation: none;
+  }
+}
+
+/* Frise du patrimoine : lignes tracées, tiges qui montent, points qui éclosent ; les plus gros ondulent */
+@keyframes wtl-axis {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes wtl-stem {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes wtl-dot {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+  60% {
+    transform: scale(1.4);
+  }
+}
+@keyframes wtl-wave {
+  from {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  70%,
+  to {
+    opacity: 0;
+    transform: scale(3.6);
+  }
+}
+@keyframes wtl-ripple {
+  0%,
+  45%,
+  to {
+    transform: scale(1);
+  }
+  20% {
+    transform: scale(0.45);
+  }
+}
+@keyframes wtl-tip {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.wtl-axis,
+.wtl-stem,
+.wtl-dot,
+.wtl-wave,
+.wtl-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.wtl-axis {
+  transform-origin: left;
+  animation: wtl-axis 1.1s ease-out backwards;
+}
+.wtl-stem {
+  transform-origin: bottom;
+  animation: wtl-stem 0.5s ease-out backwards;
+}
+.wtl-dot {
+  animation: wtl-dot 0.35s ease-out backwards;
+}
+.wtl-wave {
+  animation: wtl-wave 2.4s ease-out infinite backwards;
+}
+.wtl-ripple {
+  animation: wtl-ripple 3.6s ease-in-out infinite;
+}
+.wtl-tip {
+  animation: wtl-tip 0.18s ease-out;
+}
+.wtl-fade {
+  transition: opacity 0.2s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wtl-axis,
+  .wtl-stem,
+  .wtl-dot,
+  .wtl-ripple,
+  .wtl-tip {
+    animation: none;
+  }
+  .wtl-wave {
+    display: none;
+  }
 }

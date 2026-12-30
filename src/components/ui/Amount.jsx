@@ -7,7 +7,7 @@ const DURATION = 1100;
 const TWEEN = 550;
 
 /**
- * Montant avec devise plus petite et grise (« 327 773,0 MAD »).
+ * Montant avec décimales plus petites, et devise plus petite et grise (« 327 773,0 MAD »).
  * `sign` préfixe (+ / −) ; `hidden` masque le chiffre (solde caché).
  * `animate` : le chiffre glisse vers sa nouvelle valeur.
  *   - juste après un enregistrement : il défile comme une caisse (paliers + montant ajouté qui s'envole) ;
@@ -53,10 +53,15 @@ export default function Amount({ value, sign = '', hidden = false, className = '
   }, [value, animate, hidden]);
 
   const { number, currency } = moneyParts(animate ? shown : value);
+  const [whole, decimals] = number.split(',');
   const rolling = animate && cash && shown !== value;
   return (
     <span className={`relative whitespace-nowrap ${className}`}>
-      <span className={rolling ? 'cash-rolling' : ''}>{hidden ? '••••••' : `${sign}${number}`}</span>
+      <span className={rolling ? 'cash-rolling' : ''}>
+        {hidden ? '••••••' : `${sign}${whole}`}
+        {/* Chiffres après la virgule : plus petits */}
+        {!hidden && decimals && <span className="text-[0.68em]">,{decimals}</span>}
+      </span>
       <span className="ml-[0.25em] font-sans text-[0.55em] font-medium tracking-wide text-fg-muted">{currency}</span>
       {delta && !hidden && (
         <span key={delta.key} className="cash-delta" aria-hidden="true">

@@ -8,14 +8,15 @@ import { compact, dayLabel } from '../../utils/format';
 /**
  * Dépenses de chaque jour (sans cumul) en courbe lissée dont l'épaisseur suit la dépense du jour.
  * Montant arrondi (sans virgule) écrit au-dessus de chaque jour dépensé : à l'horizontale si la place
- * le permet, sinon à la verticale. Si même la verticale est trop serrée, le graphique défile de côté.
+ * le permet, sinon à la verticale. Si même la verticale est trop serrée (longue période), les plus gros montants
+ * passent d'abord ; les autres se lisent au survol. Le graphique tient toujours dans la carte.
  * `data` : [{ date, expense }].
  * `highlight` : { name, color } d'une catégorie, dont le montant du jour est dans `data[].cat`. Sa ligne
  * passe devant et porte seule les chiffres ; la courbe totale reste derrière, estompée.
  */
 const MIN_W = 2;
 const MAX_W = 14;
-const MIN_STEP = 12; // écart minimal entre deux jours pour des chiffres verticaux lisibles
+const MIN_GAP = 7.2; // écart minimal, en px, entre deux chiffres verticaux
 const SIDES = 58; // axe des montants (44) + marge droite (14)
 const STEPS = 10; // échantillons par segment pour lisser le ruban
 
@@ -56,7 +57,7 @@ function Ribbon({ formattedGraphicalItems, offset, color, max, faded }) {
     }
   }
   const d = `M${upper.join('L')}L${lower.reverse().join('L')}Z`;
-  return <path d={d} fill={color} fillOpacity={0.9} stroke={color} strokeWidth={0.6} strokeLinejoin="round" opacity={faded ? 0.28 : 1} />;
+  return <path d={d} fill={color} fillOpacity={0.9} stroke={color} strokeWidth={0.6} strokeLinejoin="round" className={faded ? 'ribbon-dim' : 'ribbon-lit'} opacity={faded ? 0.28 : 1} />;
 }
 
 export default function DailyChart({ data, height = 280, highlight = null }) {
@@ -87,14 +88,21 @@ export default function DailyChart({ data, height = 280, highlight = null }) {
   const marked = data.flatMap((d, i) => (d[labelKey] ? [i] : []));
   const apart = Math.min(data.length, ...marked.slice(1).map((i, k) => i - marked[k]));
   const vertical = step * apart < longest * 6.5 + 6;
-  const width = Math.max(room, vertical ? (gaps * MIN_STEP) / apart + SIDES : 0);
-  // Graphique plus large que la carte : on s'ouvre sur les jours les plus récents
-  useLayoutEffect(() => {
-    if (box.current) box.current.scrollLeft = box.current.scrollWidth;
-  }, [width, data.length]);
+  const tight = vertical && step * apart < 11; // très serré : chiffres plus petits
+  // Jours chiffrés : tous s'ils tiennent, sinon les plus gros montants d'abord
+  const shown = new Set();
+  if (!vertical || step * apart >= MIN_GAP) marked.forEach((i) => shown.add(i));
+  else {
+    const reach = Math.ceil(MIN_GAP / Math.max(step, 0.1));
+    const free = (i) => {
+      for (let k = i - reach + 1; k < i + reach; k++) if (shown.has(k)) return false;
+      return true;
+    };
+    [...marked].sort((a, b) => data[b][labelKey] - data[a][labelKey]).forEach((i) => free(i) && shown.add(i));
+  }
 
-  const label = ({ x, y, value }) => {
-    if (!value || x == null || y == null) return null;
+  const label = ({ x, y, value, index }) => {
+    if (!value || !shown.has(index) || x == null || y == null) return null;
     const ly = y - (highlight ? 4 : widthFor(value, max) / 2) - 5;
     return (
       <text
@@ -103,7 +111,7 @@ export default function DailyChart({ data, height = 280, highlight = null }) {
         textAnchor={vertical ? 'start' : 'middle'}
         dominantBaseline={vertical ? 'central' : undefined}
         transform={vertical ? `rotate(-90 ${x} ${ly})` : undefined}
-        fontSize={highlight && !vertical ? 11 : 10}
+        fontSize={tight ? 8 : highlight && !vertical ? 11 : 10}
         fontWeight={highlight ? 600 : undefined}
         fill={ink}
         // Halo couleur de fond : reste lisible quand l'étiquette croise la courbe
@@ -118,44 +126,45 @@ export default function DailyChart({ data, height = 280, highlight = null }) {
   };
 
   return (
-    <div ref={box} className="overflow-x-auto overflow-y-hidden">
-      <div style={{ width: width > room ? width : '100%' }}>
-        <ResponsiveContainer width="100%" height={height}>
-          <ComposedChart data={data} margin={{ top: vertical ? 46 : 18, right: 14, left: 0, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke={t.grid} strokeDasharray="2 6" />
-            <XAxis dataKey="date" tickFormatter={dayLabel} minTickGap={32} dy={8} tick={{ fill: t.axis, fontSize: 11 }} axisLine={false} tickLine={false} />
-            <YAxis domain={domain} ticks={ticks} tickFormatter={compact} width={44} tick={{ fill: t.axis, fontSize: 11 }} axisLine={false} tickLine={false} />
-            <Tooltip content={<ChartTooltip labelFormatter={dayLabel} />} cursor={{ stroke: t.cursor, strokeDasharray: '4 4' }} />
-            <Customized component={(props) => <Ribbon {...props} color={color} max={max} faded={Boolean(highlight)} />} />
-            {/* Ligne invisible : fournit les points, le survol et les étiquettes */}
+    <div ref={box}>
+      <ResponsiveContainer width="100%" height={height}>
+        <ComposedChart data={data} margin={{ top: vertical ? 46 : 18, right: 14, left: 0, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke={t.grid} strokeDasharray="2 6" />
+          <XAxis dataKey="date" tickFormatter={dayLabel} minTickGap={32} dy={8} tick={{ fill: t.axis, fontSize: 11 }} axisLine={false} tickLine={false} />
+          <YAxis domain={domain} ticks={ticks} tickFormatter={compact} width={44} tick={{ fill: t.axis, fontSize: 11 }} axisLine={false} tickLine={false} />
+          <Tooltip content={<ChartTooltip labelFormatter={dayLabel} />} cursor={{ stroke: t.cursor, strokeDasharray: '4 4' }} />
+          <Customized component={(props) => <Ribbon {...props} color={color} max={max} faded={Boolean(highlight)} />} />
+          {/* Ligne invisible : fournit les points, le survol et les étiquettes */}
+          <Line
+            type="monotone"
+            dataKey="expense"
+            name={highlight ? 'Total' : 'Dépenses'}
+            stroke={color}
+            strokeOpacity={0}
+            dot={false}
+            activeDot={{ r: 4.5, strokeWidth: 3, stroke: t.surface, fill: color }}
+            label={highlight ? false : label}
+            isAnimationActive={false}
+          />
+          {highlight && (
             <Line
+              // key : chaque catégorie choisie se dessine à son tour
+              key={highlight.id}
+              className="line-draw"
               type="monotone"
-              dataKey="expense"
-              name={highlight ? 'Total' : 'Dépenses'}
-              stroke={color}
-              strokeOpacity={0}
-              dot={false}
-              activeDot={{ r: 4.5, strokeWidth: 3, stroke: t.surface, fill: color }}
-              label={highlight ? false : label}
+              dataKey="cat"
+              name={highlight.name}
+              stroke={highlight.color}
+              strokeWidth={2.5}
+              // Un point par jour dépensé seulement
+              dot={({ key, cx, cy, value }) => (value ? <circle key={key} cx={cx} cy={cy} r={3} fill={highlight.color} stroke={t.surface} strokeWidth={1.5} /> : <g key={key} />)}
+              activeDot={{ r: 4.5, strokeWidth: 3, stroke: t.surface, fill: highlight.color }}
+              label={label}
               isAnimationActive={false}
             />
-            {highlight && (
-              <Line
-                type="monotone"
-                dataKey="cat"
-                name={highlight.name}
-                stroke={highlight.color}
-                strokeWidth={2.5}
-                // Un point par jour dépensé seulement
-                dot={({ key, cx, cy, value }) => (value ? <circle key={key} cx={cx} cy={cy} r={3} fill={highlight.color} stroke={t.surface} strokeWidth={1.5} /> : <g key={key} />)}
-                activeDot={{ r: 4.5, strokeWidth: 3, stroke: t.surface, fill: highlight.color }}
-                label={label}
-                isAnimationActive={false}
-              />
-            )}
-          </ComposedChart>
-        </ResponsiveContainer>
-      </div>
+          )}
+        </ComposedChart>
+      </ResponsiveContainer>
     </div>
   );
 }

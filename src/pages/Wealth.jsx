@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Building2, CandlestickChart, CloudOff, Coins, Eye, EyeOff, HandCoins, Landmark, Percent, Plus, ShieldCheck } from 'lucide-react';
+import { Building2, CandlestickChart, CloudOff, Coins, Eye, EyeOff, HandCoins, Landmark, Percent, Plus, ShieldCheck, Wallet } from 'lucide-react';
 import Card from '../components/ui/Card';
 import Segmented from '../components/ui/Segmented';
 import Amount from '../components/ui/Amount';
@@ -7,9 +7,11 @@ import AssetForm from '../components/wealth/AssetForm';
 import RealEstate, { GainPill } from '../components/wealth/RealEstate';
 import Markets from '../components/wealth/Markets';
 import Investments from '../components/wealth/Investments';
+import InvestTimeline from '../components/wealth/InvestTimeline';
 import { AllocationBar, WealthChart } from '../components/wealth/WealthCharts';
 import { useFinance } from '../context/FinanceContext';
-import { totalBalance } from '../utils/stats';
+import { useInvestments } from '../hooks/useInvestments';
+import { accountBalances, totalBalance } from '../utils/stats';
 import { money } from '../utils/format';
 import { wealthHistory, wealthTotals } from '../utils/wealth';
 
@@ -80,44 +82,75 @@ function Starter({ onAdd }) {
 function Overview({ hidden, onAdd }) {
   const { assets, valuations, accounts, transactions } = useFinance();
   const liquidity = useMemo(() => totalBalance(accounts, transactions), [accounts, transactions]);
-  const t = useMemo(() => wealthTotals(assets, liquidity), [assets, liquidity]);
+  // Cash à part : les totaux des biens (immobilier, bourse, or) ne le comptent pas
+  const t = useMemo(() => wealthTotals(assets), [assets]);
+  const pockets = useMemo(() => accountBalances(accounts, transactions).filter((a) => Math.abs(a.balance) >= 0.05), [accounts, transactions]);
+  const all = t.net + liquidity;
   const history = useMemo(() => wealthHistory(assets, valuations), [assets, valuations]);
   const mask = (v) => (hidden ? '••••' : v);
 
   return (
     <div className="flex flex-col gap-5">
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-5">
-        {/* Patrimoine net */}
-        <div className="glass animate-fade-up relative flex min-w-0 flex-col gap-6 overflow-hidden p-6 sm:p-8 xl:col-span-2">
-          <div>
-            <p className="label">Patrimoine net</p>
-            <Amount value={t.net} hidden={hidden} className="serif mt-2 block text-[44px] leading-none sm:text-[52px]" />
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px] text-fg-muted">
-              {t.invested > 0 && <GainPill value={t.gain} ratio={t.gainPct} hidden={hidden} />}
-              <span>
-                Plus-value latente <span className="font-semibold text-fg">{mask(money(t.gain))}</span>
+        <div className="flex min-w-0 flex-col gap-5 xl:col-span-2">
+          {/* Biens : immobilier, bourse et or, sans le cash */}
+          <div className="glass animate-fade-up relative flex min-w-0 flex-1 flex-col gap-6 overflow-hidden p-6 sm:p-8">
+            <div>
+              <p className="label">Patrimoine hors cash</p>
+              <Amount value={t.net} hidden={hidden} className="serif mt-2 block text-[40px] leading-none sm:text-[48px]" />
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px] text-fg-muted">
+                {t.invested > 0 && <GainPill value={t.gain} ratio={t.gainPct} hidden={hidden} />}
+                <span>
+                  Plus-value latente <span className="font-semibold text-fg">{mask(money(t.gain))}</span>
+                </span>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4 border-t border-fg/10 pt-5">
+              <div>
+                <p className="label">Valeur des biens</p>
+                <Amount value={t.assetsValue} hidden={hidden} className="serif mt-1 block text-[20px]" />
+              </div>
+              <div>
+                <p className="label">Dettes</p>
+                <Amount value={t.debt} sign={t.debt ? '−' : ''} hidden={hidden} className="serif mt-1 block text-[20px]" />
+              </div>
+            </div>
+            <AllocationBar
+              hidden={hidden}
+              parts={[
+                { key: 'property', value: t.property },
+                { key: 'stock', value: t.stock },
+                { key: 'gold', value: t.gold },
+              ]}
+            />
+          </div>
+
+          {/* Cash : solde des comptes */}
+          <div className="glass animate-fade-up min-w-0 p-6 sm:px-8">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="label">Cash</p>
+                <Amount value={liquidity} hidden={hidden} className={`serif mt-2 block text-[30px] leading-none ${!hidden && liquidity < 0 ? 'text-error' : ''}`} />
+              </div>
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent">
+                <Wallet size={18} />
               </span>
             </div>
+            {pockets.length > 1 && (
+              <ul className="mt-4 flex flex-col gap-1.5 text-[13px]">
+                {pockets.map((a) => (
+                  <li key={a.id} className="flex items-baseline justify-between gap-3">
+                    <span className="truncate text-fg-muted">{a.name}</span>
+                    <Amount value={a.balance} hidden={hidden} className="font-medium" />
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-4 flex items-baseline justify-between gap-3 border-t border-fg/10 pt-3 text-[13px] text-fg-muted">
+              Total avec le cash
+              <Amount value={all} hidden={hidden} className="serif text-[17px] text-fg" />
+            </p>
           </div>
-          <div className="grid grid-cols-2 gap-4 border-t border-fg/10 pt-5">
-            <div>
-              <p className="label">Actifs bruts</p>
-              <Amount value={t.gross} hidden={hidden} className="serif mt-1 block text-[20px]" />
-            </div>
-            <div>
-              <p className="label">Dettes</p>
-              <Amount value={t.debt} sign={t.debt ? '−' : ''} hidden={hidden} className="serif mt-1 block text-[20px]" />
-            </div>
-          </div>
-          <AllocationBar
-            hidden={hidden}
-            parts={[
-              { key: 'property', value: t.property },
-              { key: 'stock', value: t.stock },
-              { key: 'gold', value: t.gold },
-              { key: 'liquidity', value: Math.max(0, liquidity) },
-            ]}
-          />
         </div>
 
         <Card className="xl:col-span-3" title="Évolution des actifs" subtitle="Immobilier, bourse et or, empilés">
@@ -163,6 +196,7 @@ function Overview({ hidden, onAdd }) {
 
 export default function Wealth({ onEdit: onEditTx, onAdd: onAddTx }) {
   const { wealthSynced, remote } = useFinance();
+  const { timeline } = useInvestments();
   const [tab, setTab] = useState(() => {
     const v = read(TAB_KEY, 'overview');
     return TABS.some((x) => x.value === v) ? v : 'overview';
@@ -173,6 +207,11 @@ export default function Wealth({ onEdit: onEditTx, onAdd: onAddTx }) {
   const changeTab = (v) => {
     setTab(v);
     store(TAB_KEY, v);
+  };
+  // Frise : ouvre l'onglet Investissements, puis défile jusqu'à la ligne touchée
+  const showInvestment = (id) => {
+    changeTab('investments');
+    setTimeout(() => document.getElementById(`inv-row-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
   };
   const toggleHidden = () =>
     setHidden((h) => {
@@ -206,6 +245,8 @@ export default function Wealth({ onEdit: onEditTx, onAdd: onAddTx }) {
           Patrimoine enregistré sur cet appareil : redéployez le script Google à jour (google-apps-script/Code.gs) pour le synchroniser. Il sera envoyé automatiquement.
         </p>
       )}
+
+      {(timeline.length > 0 || tab === 'investments') && <InvestTimeline items={timeline} hidden={hidden} onSelect={showInvestment} />}
 
       {tab === 'overview' && <Overview hidden={hidden} onAdd={onAdd} />}
       {tab === 'realestate' && <RealEstate hidden={hidden} onAdd={onAdd} onEdit={onEdit} />}

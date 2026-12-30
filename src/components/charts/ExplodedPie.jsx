@@ -191,7 +191,7 @@ export function CategoryWeights({ data }) {
             <Amount value={d.value} className="num text-right" />
             <span className="num text-right text-fg-muted">{(share * 100).toFixed(1)} %</span>
             <span className="col-span-3 h-1 overflow-hidden rounded-full bg-fg/10">
-              <span className="block h-full rounded-full" style={{ width: `${(d.value / max) * 100}%`, background: color }} />
+              <span className="grow-x block h-full rounded-full" style={{ width: `${(d.value / max) * 100}%`, background: color }} />
             </span>
           </li>
         );

@@ -50,7 +50,13 @@ export default function App() {
               <LogoMark size={38} />
             </button>
             <div>
-              <p className="text-[13px] capitalize text-fg-muted">{route === 'dashboard' ? `${greeting()} · ${today}` : today}</p>
+              <p className="flex flex-wrap items-center gap-2 text-[13px] text-fg">
+                {route === 'dashboard' && greeting()}
+                {/* Date sur fond accent : lisible sur la photo d'arrière-plan */}
+                <span className="rounded-full bg-accent px-2.5 py-0.5 font-bold text-on-accent" style={{ fontFamily: 'Inter, sans-serif' }}>
+                  <span className="inline-block first-letter:uppercase">{today}</span>
+                </span>
+              </p>
               <h1 className="serif mt-0.5 text-[30px] leading-tight sm:text-[40px]">{nav.label}</h1>
             </div>
           </div>

@@ -14,7 +14,7 @@ let idle = null;
  * Le son ne doit jamais couper la musique (voiture, Bluetooth, autre appli) :
  *  - iOS / Safari 17+ : session audio « ambient », mélangée aux autres sons au lieu de les arrêter ;
  *  - aucun son HTML (<audio>) n'est joué, il prendrait la main sur la musique ;
- *  - le contexte audio est mis en pause juste après le son, pour rendre la main au système.
+ *  - le contexte audio est fermé juste après le son, pour rendre la main au système.
  */
 function shareAudio() {
   try {
@@ -24,27 +24,41 @@ function shareAudio() {
   }
 }
 
-/** Remet le contexte en veille une fois le son terminé (libère la sortie audio). */
+/** Ferme le contexte une fois le son terminé (libère la sortie audio). */
 function releaseSoon(ms) {
   clearTimeout(idle);
   idle = setTimeout(() => {
-    try {
-      if (ctx && ctx.state === 'running') ctx.suspend();
-    } catch {
-      /* ignore */
-    }
+    const old = ctx;
+    ctx = null;
+    old?.close?.().catch(() => {});
   }, ms);
 }
 
-/** À appeler pendant le geste utilisateur (avant tout await) pour débloquer l'audio sur mobile. */
+/**
+ * À appeler pendant le geste utilisateur (avant tout await) pour débloquer l'audio sur mobile.
+ * Un contexte qui ne tourne pas est remplacé par un neuf : sur iOS, un contexte mis en veille ou
+ * « interrupted » (appel, autre appli, Bluetooth) ne se réveille pas toujours.
+ */
 export function primeAudio() {
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    shareAudio();
-    if (!ctx) ctx = new AC();
     clearTimeout(idle);
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx && ctx.state !== 'running') {
+      ctx.close().catch(() => {});
+      ctx = null;
+    }
+    shareAudio();
+    if (!ctx) {
+      ctx = new AC();
+      // Échantillon muet joué pendant le geste : iOS autorise ensuite le son après l'enregistrement
+      const src = ctx.createBufferSource();
+      src.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+      src.connect(ctx.destination);
+      src.start();
+    }
+    ctx.resume?.().catch(() => {});
+    releaseSoon(60000); // enregistrement échoué : ne pas garder la sortie audio
   } catch {
     /* audio indisponible */
   }
@@ -167,12 +181,15 @@ function drawer(c, out, t) {
 }
 
 /** Joue la séquence complète et déclenche le défilement des montants. */
-export function ringRegister() {
+export async function ringRegister() {
   lastRing = Date.now();
-  primeAudio();
-  if (!ctx) return;
+  // Contexte débloqué par armCash pendant le geste : on le garde, un neuf serait muet sur iOS
+  if (!ctx) primeAudio();
+  const c = ctx;
+  if (!c) return;
   try {
-    const c = ctx;
+    // Le son n'est programmé qu'une fois l'audio réellement en marche
+    if (c.state !== 'running') await c.resume();
     // Chaîne de sortie : entrée -> compresseur (resserre les pics) -> gain de rattrapage.
     // Le son paraît nettement plus fort sans saturer.
     const out = c.createGain();
