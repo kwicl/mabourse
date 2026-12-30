@@ -1,4 +1,5 @@
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
+import ChartBox from './ChartBox';
 import ChartTooltip from './ChartTooltip';
 import { useChartTheme } from '../../hooks/useChartTheme';
 import { compact, monthLabel } from '../../utils/format';
@@ -7,7 +8,7 @@ import { compact, monthLabel } from '../../utils/format';
 export default function MonthlyBars({ data, height = 280 }) {
   const t = useChartTheme();
   return (
-    <ResponsiveContainer width="100%" height={height}>
+    <ChartBox height={height}>
       <BarChart data={data} barGap={6} barCategoryGap="28%" margin={{ top: 10, right: 4, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id="barIncome" x1="0" y1="0" x2="0" y2="1">
@@ -36,6 +37,6 @@ export default function MonthlyBars({ data, height = 280 }) {
         <Bar dataKey="income" name="Revenus" fill="url(#barIncome)" radius={[6, 6, 2, 2]} maxBarSize={22} animationDuration={800} />
         <Bar dataKey="expense" name="Dépenses" fill="url(#barExpense)" radius={[6, 6, 2, 2]} maxBarSize={22} animationDuration={800} />
       </BarChart>
-    </ResponsiveContainer>
+    </ChartBox>
   );
 }

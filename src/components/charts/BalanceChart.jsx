@@ -1,4 +1,5 @@
-import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, CartesianGrid, ComposedChart, Line, Tooltip, XAxis, YAxis } from 'recharts';
+import ChartBox from './ChartBox';
 import ChartTooltip from './ChartTooltip';
 import { useChartTheme } from '../../hooks/useChartTheme';
 import { compact, dayLabel } from '../../utils/format';
@@ -47,7 +48,7 @@ export default function BalanceChart({ data, visible = { balance: true }, masked
   const axis = { tick: { fill: t.axis, fontSize: 11 }, axisLine: false, tickLine: false };
 
   return (
-    <ResponsiveContainer width="100%" height={height}>
+    <ChartBox height={height}>
       <ComposedChart data={data} margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id="balanceFill" x1="0" y1="0" x2="0" y2="1">
@@ -113,6 +114,6 @@ export default function BalanceChart({ data, visible = { balance: true }, masked
           />
         )}
       </ComposedChart>
-    </ResponsiveContainer>
+    </ChartBox>
   );
 }

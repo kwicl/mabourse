@@ -3,6 +3,7 @@ import { Building2, CircleDollarSign, Coins, LandPlot } from 'lucide-react';
 import { investedOf, isValued, valueOf } from '../../utils/wealth';
 import { NATURES, guessNature, natureOf } from '../../utils/investments';
 import { money } from '../../utils/format';
+import InView from '../ui/InView';
 import { useChartTheme } from '../../hooks/useChartTheme';
 import { ensure } from '../../theme/themes';
 
@@ -182,7 +183,7 @@ export default function InvestTimeline({ items, hidden, onSelect }) {
   const tipLeft = center + col / 2 + tipWidth <= width ? center + col / 2 : center - col / 2 - tipWidth >= 0 ? center - col / 2 - tipWidth : Math.max(0, Math.min(width - tipWidth, center - tipWidth / 2));
 
   return (
-    <section className="glass animate-fade-up relative z-10 p-4 sm:p-5" aria-label="Frise du patrimoine">
+    <InView as="section" className="glass animate-fade-up relative z-10 p-4 sm:p-5" aria-label="Frise du patrimoine">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <p className="label">Frise du patrimoine</p>
         {!empty && !hidden && (
@@ -304,6 +305,6 @@ export default function InvestTimeline({ items, hidden, onSelect }) {
           )}
         </div>
       )}
-    </section>
+    </InView>
   );
 }

@@ -142,6 +142,7 @@ export default function ExplodedPie({ data, limit = 8 }) {
             >
               <title>{`${p.name} : ${money(p.value)} (${Math.round(p.share * 100)} %)`}</title>
             </path>
+            <g className="xp-label" style={{ animationDelay: `${350 + p.i * 70}ms` }}>
             {/* Trait fin de la part vers son étiquette */}
             <line
               x1={p.x}
@@ -163,6 +164,7 @@ export default function ExplodedPie({ data, limit = 8 }) {
               <text y="24" fontSize="9" fill={t.axis} className="num">
                 {money(p.value)}
               </text>
+            </g>
             </g>
           </g>
         );

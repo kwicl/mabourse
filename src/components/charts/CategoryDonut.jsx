@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Cell, Pie, PieChart, ResponsiveContainer, Sector } from 'recharts';
+import { Cell, Pie, PieChart, Sector } from 'recharts';
+import ChartBox from './ChartBox';
 import CategoryIcon from '../ui/CategoryIcon';
 import { useChartTheme } from '../../hooks/useChartTheme';
 import Amount from '../ui/Amount';
@@ -28,7 +29,7 @@ export default function CategoryDonut({ data, limit = 5, height = 210, showLegen
   return (
     <div className={showLegend ? 'grid items-center gap-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]' : ''}>
       <div className="relative" style={{ height }}>
-        <ResponsiveContainer width="100%" height="100%">
+        <ChartBox height="100%">
           <PieChart>
             <Pie
               data={slices}
@@ -50,7 +51,7 @@ export default function CategoryDonut({ data, limit = 5, height = 210, showLegen
               ))}
             </Pie>
           </PieChart>
-        </ResponsiveContainer>
+        </ChartBox>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
           <span className="label">{focus ? focus.name : 'Total'}</span>
           <span className="serif mt-1 max-w-[62%] text-lg leading-tight sm:text-xl"><Amount value={focus ? focus.value : total} /></span>

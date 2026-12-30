@@ -1,4 +1,5 @@
-import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts';
+import ChartBox from './ChartBox';
 import ChartTooltip from './ChartTooltip';
 import { niceTicks, seriesColors } from './BalanceChart';
 import { useChartTheme } from '../../hooks/useChartTheme';
@@ -22,7 +23,7 @@ export default function TrendChart({ data, visible = { income: true, expense: tr
   const dot = (color) => ({ r: 4.5, strokeWidth: 3, stroke: t.surface, fill: color });
 
   return (
-    <ResponsiveContainer width="100%" height={height}>
+    <ChartBox height={height}>
       <ComposedChart data={data} margin={{ top: 10, right: 4, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id="savingFill" x1="0" y1="0" x2="0" y2="1">
@@ -64,6 +65,6 @@ export default function TrendChart({ data, visible = { income: true, expense: tr
           <Line type="monotone" dataKey="expense" name="Dépenses" stroke={colors.expense} strokeWidth={2.5} strokeLinecap="round" dot={false} activeDot={dot(colors.expense)} animationDuration={700} />
         )}
       </ComposedChart>
-    </ResponsiveContainer>
+    </ChartBox>
   );
 }

@@ -1,5 +1,6 @@
 import { useId } from 'react';
-import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, CartesianGrid, ComposedChart, Line, Tooltip, XAxis, YAxis } from 'recharts';
+import ChartBox from './ChartBox';
 import ChartTooltip from './ChartTooltip';
 import { niceTicks } from './BalanceChart';
 import { useChartTheme } from '../../hooks/useChartTheme';
@@ -76,7 +77,7 @@ export default function InvestChart({ data, height = 280 }) {
   const solid = { invest: GOLD, cumul: SILVER };
 
   return (
-    <ResponsiveContainer width="100%" height={height}>
+    <ChartBox height={height}>
       <ComposedChart data={data} margin={{ top: vertical ? 62 : 34, right: 24, left: 0, bottom: 0 }}>
         <defs>
           <Metal id={`gold-${id}`} stops={GOLD_STOPS} seconds={2.6} />
@@ -94,6 +95,6 @@ export default function InvestChart({ data, height = 280 }) {
         <Line type="stepAfter" dataKey="cumul" name="Cumul" stroke={silver} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" dot={false} activeDot={{ r: 5, fill: SILVER, stroke: t.surface, strokeWidth: 2 }} className="invest-line" isAnimationActive={false} />
         <Bar dataKey="invest" name="Investi ce jour" fill={GOLD} shape={<Coin gold={gold} ink={ensure(GOLD, t.surface, 4.5)} surface={t.surface} vertical={vertical} />} isAnimationActive={false} />
       </ComposedChart>
-    </ResponsiveContainer>
+    </ChartBox>
   );
 }

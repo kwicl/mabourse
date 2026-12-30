@@ -307,6 +307,9 @@
     transform: scale(1);
   }
 }
+.xp-label {
+  animation: fade-in-late 0.5s ease-out backwards;
+}
 .xp-slice {
   animation: xp-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -404,6 +407,11 @@
   from {
     opacity: 0.28;
   }
+}
+/* Pas encore à l'écran : les animations attendent (voir InView.jsx) */
+.await-view,
+.await-view * {
+  animation-play-state: paused !important;
 }
 .view-in {
   animation: view-in 0.45s cubic-bezier(0.22, 0.9, 0.24, 1) backwards;
@@ -503,7 +511,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bar-number {
+  .bar-number,
+  .xp-label,
+  .xp-slice {
     animation: none;
   }
 }

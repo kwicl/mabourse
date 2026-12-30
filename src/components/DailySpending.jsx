@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import Card from './ui/Card';
+import InView from './ui/InView';
 import Amount from './ui/Amount';
 import Segmented from './ui/Segmented';
 import DailyChart from './charts/DailyChart';
@@ -257,6 +258,7 @@ export default function DailySpending({ daily, transactions, categories, label }
         <Segmented size="sm" value={view} onChange={changeView} options={VIEWS} />
       </div>
       {/* key : l'animation d'entrée se rejoue à chaque changement de vue ou de période */}
+      <InView>
       <div key={`${view}-${from}-${to}`} className="view-in" style={{ '--dx': `${dir * 32}px` }}>
         {view === 'total' && (
           <>
@@ -280,6 +282,7 @@ export default function DailySpending({ daily, transactions, categories, label }
         {view === 'day' && cats.length > 0 && <DayList key={`${from}-${to}`} spending={spending} cats={cats} />}
         {view === 'invest' && <InvestView daily={daily} investments={investments} />}
       </div>
+      </InView>
     </Card>
   );
 }

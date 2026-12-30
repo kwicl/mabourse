@@ -5,6 +5,7 @@ import Segmented from '../components/ui/Segmented';
 import TransactionList from '../components/transactions/TransactionList';
 import { useFinance } from '../context/FinanceContext';
 import Amount from '../components/ui/Amount';
+import InView from '../components/ui/InView';
 import PeriodPicker from '../components/PeriodPicker';
 import { usePeriod } from '../hooks/usePeriod';
 import ExplodedPie, { CategoryWeights } from '../components/charts/ExplodedPie';
@@ -133,10 +134,11 @@ export default function Transactions({ onEdit }) {
 
       {(type === 'all' || type === 'expense') && byCat.length > 0 && (
         <Card title="Dépenses par catégorie" subtitle={`${byCat.length} catégories · poids dans le total des dépenses`} className="!p-4 sm:!p-5">
-          <div className="grid items-center gap-5 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+          {/* key : les parts et les barres se redessinent à chaque changement de période */}
+          <InView key={`${byCat.length}-${byCat.reduce((s, c) => s + c.value, 0)}`} className="view-in grid items-center gap-5 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
             <ExplodedPie data={byCat} />
             <CategoryWeights data={byCat} />
-          </div>
+          </InView>
         </Card>
       )}
 

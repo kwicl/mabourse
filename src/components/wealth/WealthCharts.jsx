@@ -1,4 +1,6 @@
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
+import ChartBox from '../charts/ChartBox';
+import InView from '../ui/InView';
 import ChartTooltip from '../charts/ChartTooltip';
 import { niceTicks } from '../charts/BalanceChart';
 import { useChartTheme } from '../../hooks/useChartTheme';
@@ -21,7 +23,7 @@ export function WealthChart({ data, hidden = false, height = 240 }) {
   const axis = { tick: { fill: t.axis, fontSize: 11 }, axisLine: false, tickLine: false };
   const keys = ['property', 'stock', 'gold'].filter((k) => data.some((d) => d[k]));
   return (
-    <ResponsiveContainer width="100%" height={height}>
+    <ChartBox height={height}>
       <AreaChart data={data} margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
         <defs>
           {keys.map((k) => (
@@ -52,7 +54,7 @@ export function WealthChart({ data, hidden = false, height = 240 }) {
           />
         ))}
       </AreaChart>
-    </ResponsiveContainer>
+    </ChartBox>
   );
 }
 
@@ -82,11 +84,13 @@ export function AllocationBar({ parts, hidden = false }) {
   const total = parts.reduce((s, p) => s + Math.max(0, p.value), 0) || 1;
   const shown = parts.filter((p) => p.value > 0);
   return (
-    <div>
-      <div className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-fg/10">
+    <InView className="view-in">
+      <div className="h-2.5 w-full overflow-hidden rounded-full bg-fg/10">
+        <div className="grow-x flex h-full gap-0.5">
         {shown.map((p) => (
           <span key={p.key} className="h-full transition-all duration-700 ease-out first:rounded-l-full last:rounded-r-full" style={{ width: `${(p.value / total) * 100}%`, background: c[p.key] }} />
         ))}
+        </div>
       </div>
       <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
         {shown.map((p) => (
@@ -97,6 +101,6 @@ export function AllocationBar({ parts, hidden = false }) {
           </span>
         ))}
       </div>
-    </div>
+    </InView>
   );
 }

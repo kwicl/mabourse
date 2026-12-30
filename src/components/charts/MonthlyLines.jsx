@@ -1,4 +1,5 @@
-import { CartesianGrid, Customized, LabelList, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CartesianGrid, Customized, LabelList, Line, LineChart, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts';
+import ChartBox from './ChartBox';
 import { area, curveMonotoneX, line } from 'victory-vendor/d3-shape';
 import { ensure } from '../../theme/themes';
 import ChartTooltip from './ChartTooltip';
@@ -127,7 +128,7 @@ export default function MonthlyLines({ data, bestKey, height = 300 }) {
   const mag = 10 ** Math.floor(Math.log10(raw));
   const top = [1, 1.2, 1.6, 2, 2.4, 3, 4, 5, 6, 8, 10].map((k) => k * mag).find((v) => v >= raw);
   return (
-    <ResponsiveContainer width="100%" height={height}>
+    <ChartBox height={height}>
       <LineChart data={data} margin={{ top: 40, right: 22, left: 0, bottom: 4 }}>
         <CartesianGrid vertical={false} stroke={t.grid} strokeDasharray="2 6" />
         <XAxis dataKey="key" tickFormatter={(k) => (data.length > 12 ? `${monthLabel(k)} ${k.slice(2, 4)}` : monthLabel(k))} minTickGap={8} tick={{ fill: t.axis, fontSize: 11 }} axisLine={false} tickLine={false} dy={8} padding={{ left: 18, right: 0 }} />
@@ -144,6 +145,6 @@ export default function MonthlyLines({ data, bestKey, height = 300 }) {
           <LabelList dataKey="expense" content={label('expense', t.expenseInk)} />
         </Line>
       </LineChart>
-    </ResponsiveContainer>
+    </ChartBox>
   );
 }

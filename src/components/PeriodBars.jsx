@@ -1,5 +1,6 @@
 import { useId, useMemo } from 'react';
-import { Bar, CartesianGrid, ComposedChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, CartesianGrid, ComposedChart, Tooltip, XAxis, YAxis } from 'recharts';
+import ChartBox from './charts/ChartBox';
 import Card from './ui/Card';
 import Amount from './ui/Amount';
 import { niceTicks } from './charts/BalanceChart';
@@ -241,7 +242,7 @@ export default function PeriodBars({ transactions, range, label, hidden = false 
           </div>
         ))}
       </div>
-      <ResponsiveContainer width="100%" height={300}>
+      <ChartBox height={300}>
         {/* key : les barres repoussent à chaque changement de période */}
         <ComposedChart key={`${range.from}-${range.to}`} data={rows} margin={{ top: 34, right: 8, left: 0, bottom: 0 }} barCategoryGap="22%">
           <defs>
@@ -258,7 +259,7 @@ export default function PeriodBars({ transactions, range, label, hidden = false 
             isAnimationActive={false}
           />
         </ComposedChart>
-      </ResponsiveContainer>
+      </ChartBox>
     </Card>
   );
 }

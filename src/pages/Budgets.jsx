@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import { PolarAngleAxis, RadialBar, RadialBarChart, ResponsiveContainer } from 'recharts';
+import { PolarAngleAxis, RadialBar, RadialBarChart } from 'recharts';
+import ChartBox from '../components/charts/ChartBox';
 import Card from '../components/ui/Card';
 import Modal from '../components/ui/Modal';
 import CategoryIcon from '../components/ui/CategoryIcon';
@@ -123,12 +124,12 @@ export default function Budgets() {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <Card title="Vue d'ensemble">
           <div className="relative mx-auto h-52 w-52">
-            <ResponsiveContainer>
+            <ChartBox>
               <RadialBarChart innerRadius="78%" outerRadius="100%" data={ring} startAngle={90} endAngle={-270}>
                 <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
                 <RadialBar dataKey="value" cornerRadius={20} background={{ fill: chart.track }} animationDuration={900} />
               </RadialBarChart>
-            </ResponsiveContainer>
+            </ChartBox>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
               <span className={`serif text-5xl ${tone.text}`}>{Math.round(ratio * 100)}%</span>
               <span className="text-xs text-fg-muted">du budget utilisé</span>

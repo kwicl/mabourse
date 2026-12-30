@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Area, AreaChart, CartesianGrid, LabelList, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, CartesianGrid, LabelList, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts';
+import ChartBox from '../components/charts/ChartBox';
 import Card from '../components/ui/Card';
 import Segmented from '../components/ui/Segmented';
 import MonthPicker from '../components/MonthPicker';
@@ -48,7 +49,7 @@ function SavingsRate({ data, bestKey }) {
   }, []);
   return (
     <div ref={box}>
-    <ResponsiveContainer width="100%" height={RATE_H}>
+    <ChartBox height={RATE_H}>
       <AreaChart data={rows} margin={{ top: 40, right: 22, left: 0, bottom: 4 }}>
         <defs>
           {/* Aire : photo de tirelire en gris, voilée de vert (plus dense sous la courbe) */}
@@ -102,7 +103,7 @@ function SavingsRate({ data, bestKey }) {
           />
         </Area>
       </AreaChart>
-    </ResponsiveContainer>
+    </ChartBox>
     </div>
   );
 }
