@@ -368,3 +368,11 @@
   animation: best-bravo 1.6s ease-in-out infinite;
   transform-box: fill-box;
 }
+
+/* Photo du bateau (Dépenses quotidiennes) : l'ombre se fond en bas et à gauche, sans bord net */
+.boat-photo {
+  -webkit-mask-image: linear-gradient(to top, transparent, #000 24%), linear-gradient(to right, transparent, #000 4%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to top, transparent, #000 24%), linear-gradient(to right, transparent, #000 4%);
+  mask-composite: intersect;
+}

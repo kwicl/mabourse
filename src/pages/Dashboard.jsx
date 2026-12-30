@@ -3,7 +3,7 @@ import { ArrowDownLeft, ArrowDownRight, ArrowUpRight, Eye, EyeOff, Scale, Wallet
 import Card from '../components/ui/Card';
 import KpiCard from '../components/KpiCard';
 import BalanceChart, { seriesColors } from '../components/charts/BalanceChart';
-import DailyChart from '../components/charts/DailyChart';
+import DailySpending from '../components/DailySpending';
 import { useChartTheme } from '../hooks/useChartTheme';
 import CategoryDonut from '../components/charts/CategoryDonut';
 import TransactionList from '../components/transactions/TransactionList';
@@ -226,7 +226,9 @@ export default function Dashboard({ onEdit }) {
         />
       </div>
 
-      {/* Évolution du solde : au-dessus des dépenses quotidiennes */}
+      {/* Dépenses quotidiennes : juste sous les cases de soldes */}
+      <DailySpending daily={s.daily} transactions={transactions} categories={categories} label={chartLabel} />
+
       <Card
         title="Évolution du solde"
         subtitle={
@@ -245,18 +247,6 @@ export default function Dashboard({ onEdit }) {
           <SeriesToggle visible={visible} onToggle={toggleSeries} totals={s.totals} masked={hidePrivate ? PRIVATE_SERIES : []} />
         </div>
         <BalanceChart data={s.series} visible={visible} masked={hidePrivate ? PRIVATE_SERIES : []} height={300} />
-      </Card>
-
-      <Card
-        title="Dépenses quotidiennes"
-        subtitle={<span>Dépenses de chaque jour · {chartLabel}</span>}
-        action={
-          <span className="serif text-[18px]">
-            <Amount value={s.cur.expense} animate />
-          </span>
-        }
-      >
-        <DailyChart data={s.daily} height={280} />
       </Card>
 
       <Card
