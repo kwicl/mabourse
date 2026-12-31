@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import { NATURES, guessNature, natureOf } from '../utils/investments';
+import { quoteText } from '../utils/bourse';
 
 /**
  * Historique des noms d'investissements, proposé en liste déroulante dans les champs « Nom » :
@@ -31,12 +32,14 @@ export function rememberInvestmentName(name, nature) {
   }
 }
 
-export function useInvestmentNames() {
-  const { assets, transactions } = useFinance();
+/** `stocks` : ajoute à la liste toutes les sociétés dont le cours est suivi. */
+export function useInvestmentNames(stocks = false) {
+  const { assets, transactions, bourse } = useFinance();
   return useMemo(() => {
     const entries = [
       ...assets.map((a) => ({ name: a.name, date: a.date, nature: natureOf(a), symbol: a.symbol })),
       ...transactions.filter((t) => t.invest && t.note).map((t) => ({ name: t.note, date: t.date, nature: guessNature(t.note) })),
+      ...(stocks ? bourse.quotes.map((q) => ({ name: q.name, date: '', nature: 'actions', hint: quoteText(q) })) : []),
       ...readHistory().map((x) => ({ name: x.name, date: String(x.at).slice(0, 10), nature: x.nature })),
     ];
     const seen = new Set();
@@ -54,7 +57,7 @@ export function useInvestmentNames() {
         value: `${i}-${e.name}`,
         nature: e.nature,
         symbol: e.symbol,
-        hint: NATURES.find((x) => x.id === e.nature)?.label,
+        hint: e.hint ?? NATURES.find((x) => x.id === e.nature)?.label,
       }));
-  }, [assets, transactions]);
+  }, [assets, transactions, stocks, bourse.quotes]);
 }

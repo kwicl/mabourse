@@ -218,7 +218,7 @@ export default function Wealth({ onEdit: onEditTx, onAdd: onAddTx }) {
       store(HIDE_KEY, h ? '0' : '1');
       return !h;
     });
-  const onAdd = useCallback((kind) => setForm({ open: true, initial: null, kind }), []);
+  const onAdd = useCallback((kind, name = '') => setForm({ open: true, initial: null, kind, name }), []);
   const onEdit = useCallback((a) => setForm({ open: true, initial: a, kind: a.kind }), []);
   const close = useCallback(() => setForm((f) => ({ ...f, open: false })), []);
   const addKind = tab === 'markets' ? 'stock' : 'property';
@@ -255,7 +255,7 @@ export default function Wealth({ onEdit: onEditTx, onAdd: onAddTx }) {
         <Investments hidden={hidden} onAddInvestment={() => onAddTx?.({ invest: true })} onEditTx={onEditTx} onEditAsset={onEdit} />
       )}
 
-      <AssetForm open={form.open} initial={form.initial} kind={form.kind} onClose={close} />
+      <AssetForm open={form.open} initial={form.initial} kind={form.kind} name={form.name} onClose={close} />
     </div>
   );
 }

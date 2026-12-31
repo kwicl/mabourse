@@ -197,7 +197,7 @@ export default function Markets({ hidden, onAdd, onEdit, onEditTx }) {
         </div>
       </div>
 
-      <StockGains hidden={hidden} onEdit={onEdit} onEditTx={onEditTx} />
+      <StockGains hidden={hidden} onEdit={onEdit} onEditTx={onEditTx} onAdd={onAdd} />
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-5">
         <Card

@@ -5,6 +5,8 @@ import NameCombo from '../transactions/NameCombo';
 import { rememberInvestmentName, useInvestmentNames } from '../../hooks/useInvestmentNames';
 import { natureOf } from '../../utils/investments';
 import Segmented from '../ui/Segmented';
+import StockCheck from './StockCheck';
+import { findQuote } from '../../utils/bourse';
 import { useFinance } from '../../context/FinanceContext';
 import { uid } from '../../services/sheetService';
 import { getConfig } from '../../config';
@@ -41,16 +43,16 @@ function Field({ label, hint, children, className = '' }) {
   );
 }
 
-/** Ajout / édition d'un actif. `initial` = actif existant, sinon `kind` pour un nouvel actif. */
-export default function AssetForm({ open, onClose, initial, kind = 'property' }) {
-  const { valuationsApi, investApi } = useFinance();
+/** Ajout / édition d'un actif. `initial` = actif existant, sinon `kind` (et `name` proposé) pour un nouvel actif. */
+export default function AssetForm({ open, onClose, initial, kind = 'property', name = '' }) {
+  const { valuationsApi, investApi, bourse } = useFinance();
   const [form, setForm] = useState(() => blank(kind));
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
   const [spotBusy, setSpotBusy] = useState(false);
   const wasOpen = useRef(false);
   const currency = getConfig().currency;
-  const knownNames = useInvestmentNames();
+  const knownNames = useInvestmentNames(form.kind === 'stock');
 
   // Réinitialisé à l'ouverture uniquement (une synchro en fond ne doit pas effacer la saisie)
   useEffect(() => {
@@ -58,16 +60,18 @@ export default function AssetForm({ open, onClose, initial, kind = 'property' })
       setForm(
         initial
           ? { ...blank(initial.kind), ...initial, ...Object.fromEntries(NUM_FIELDS.map((k) => [k, initial[k] ? String(initial[k]) : ''])) }
-          : blank(kind),
+          : { ...blank(kind), name },
       );
       setErr('');
     }
     wasOpen.current = open;
-  }, [open, initial, kind]);
+  }, [open, initial, kind, name]);
 
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v?.target ? v.target.value : v }));
   const k = form.kind;
-  const preview = valueOf({ ...form, ...Object.fromEntries(NUM_FIELDS.map((f) => [f, parse(form[f])])) });
+  // Action suivie : le cours vient de la bourse, il n'est pas à saisir
+  const quote = k === 'stock' ? findQuote(`${form.symbol} ${form.name}`, bourse.quotes) : undefined;
+  const preview = valueOf({ ...form, ...Object.fromEntries(NUM_FIELDS.map((f) => [f, parse(form[f])])), ...(quote ? { price: quote.price } : {}) });
 
   async function useSpot() {
     setSpotBusy(true);
@@ -88,6 +92,7 @@ export default function AssetForm({ open, onClose, initial, kind = 'property' })
     const nums = Object.fromEntries(NUM_FIELDS.map((f) => [f, parse(form[f])]));
     if (k === 'property' && !(nums.price > 0 || nums.cost > 0)) return setErr("Indiquez la valeur estimée ou le prix d'achat.");
     if (k !== 'property' && !(nums.quantity > 0)) return setErr(k === 'gold' ? 'Indiquez le poids en grammes.' : 'Indiquez le nombre de titres.');
+    if (quote) nums.price = quote.price;
     // Valeur actuelle absente : on reprend le prix d'achat
     if (!nums.price) nums.price = nums.cost;
     const row = {
@@ -203,6 +208,7 @@ export default function AssetForm({ open, onClose, initial, kind = 'property' })
 
           {k === 'stock' && (
             <>
+              <StockCheck name={`${form.symbol} ${form.name}`} quantity={parse(form.quantity)} cost={parse(form.quantity) * parse(form.cost)} className="min-[420px]:col-span-2" />
               <Field label="Ticker">
                 <input value={form.symbol} onChange={set('symbol')} className="input uppercase" />
               </Field>
@@ -213,7 +219,7 @@ export default function AssetForm({ open, onClose, initial, kind = 'property' })
                 <input inputMode="decimal" value={form.cost} onChange={set('cost')} className="input" />
               </Field>
               <Field label={`Cours actuel (${currency})`}>
-                <input inputMode="decimal" value={form.price} onChange={set('price')} className="input" />
+                <input inputMode="decimal" value={quote ? String(quote.price).replace('.', ',') : form.price} onChange={set('price')} readOnly={Boolean(quote)} className={`input ${quote ? 'opacity-70' : ''}`} />
               </Field>
               <Field label="Date d'achat" className="min-[420px]:col-span-2">
                 <input type="date" value={form.date} onChange={set('date')} className="input" />

@@ -11,12 +11,16 @@ const CANDLES = [[18, 20, 1], [26, 16, 0], [22, 24, 1], [34, 18, 1], [30, 20, 0]
 const price = (v) => v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const moment = (iso) => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+/** Actions étrangères suivies mais pas encore achetées : affichées pour leur cours seul. */
+export const followed = (stocks, quotes) =>
+  quotes.filter((q) => q.market && !stocks.some((s) => s.quote?.name === q.name)).map((q) => ({ id: `q-${q.name}`, name: q.name, price: q.price, change: q.change, quote: q }));
+
 /** Totaux des actions dont la plus-value est calculable, et celles qui attendent un nombre de titres. */
 export function stockTotals(stocks) {
   const ready = stocks.filter((s) => s.ready);
   const value = ready.reduce((s, p) => s + p.value, 0);
   const cost = ready.reduce((s, p) => s + p.cost, 0);
-  return { ready, value, cost, gain: value - cost, missing: stocks.filter((s) => s.quote && !s.ready) };
+  return { ready, value, cost, gain: value - cost, missing: stocks.filter((s) => !s.ready) };
 }
 
 /** Case de l'accueil : plus-value totale des actions de Casablanca, sur fond de chandeliers, avec un bandeau de cours. */
@@ -25,6 +29,7 @@ export default function BourseCard({ hidden, action, className = '' }) {
   const { stocks } = useInvestments();
   if (!stocks.length) return null;
   const { ready, value, cost, gain, missing } = stockTotals(stocks);
+  const tape = [...stocks.filter((s) => s.quote), ...followed(stocks, bourse.quotes)];
   const up = gain >= 0;
   const tone = up ? 'success' : 'error';
   const open = () => {
@@ -84,19 +89,19 @@ export default function BourseCard({ hidden, action, className = '' }) {
         <p className="relative mt-4 text-[13px] text-fg-muted">{bourse.state === 'loading' ? 'Lecture des cours de Casablanca…' : bourse.quotes.length ? 'Indiquez le nombre de titres de vos actions pour calculer la plus-value.' : 'Cours de Casablanca indisponibles pour le moment.'}</p>
       )}
 
-      {missing.length > 0 && (
+      {missing.length > 0 && bourse.quotes.length > 0 && (
         <button type="button" onClick={open} className="relative mt-2 inline-flex items-center gap-1.5 self-start text-left text-[12px] font-medium text-warning hover:underline">
-          <TriangleAlert size={13} className="shrink-0" /> Hors {missing.map((m) => m.name).join(', ')} : nombre de titres manquant
+          <TriangleAlert size={13} className="shrink-0" /> À compléter : {missing.map((m) => m.name).join(', ')}
         </button>
       )}
 
       {/* Bandeau : cours de mes actions et variation du jour (doublé pour défiler sans coupure) */}
-      {stocks.some((s) => s.quote) && (
+      {tape.length > 0 && (
         <div className="relative -mx-5 mt-auto overflow-hidden pt-4 sm:-mx-6">
           <div className="bourse-tape flex w-max text-[12px]">
             {[0, 1].map((copy) => (
               <div key={copy} className="flex min-w-[640px] shrink-0 justify-around" aria-hidden={copy === 1}>
-                {stocks.filter((s) => s.quote).map((s) => (
+                {tape.map((s) => (
                   <span key={s.id} className="inline-flex items-center gap-1.5 whitespace-nowrap px-4">
                     <b>{s.name}</b>
                     <span className="num">{price(s.price)}</span>
@@ -108,7 +113,7 @@ export default function BourseCard({ hidden, action, className = '' }) {
               </div>
             ))}
           </div>
-          {bourse.at && <p className="px-5 pt-1.5 text-[11px] text-fg-muted sm:px-6">Casablanca · cours lus le {moment(bourse.at)}{bourse.state === 'error' ? ' (hors ligne)' : ''}</p>}
+          {bourse.at && <p className="px-5 pt-1.5 text-[11px] text-fg-muted sm:px-6">Cours en MAD lus le {moment(bourse.at)}{bourse.state === 'error' ? ' (hors ligne)' : ''}</p>}
         </div>
       )}
     </div>

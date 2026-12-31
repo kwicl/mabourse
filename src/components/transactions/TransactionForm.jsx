@@ -11,6 +11,7 @@ import { armCash, ringRegister } from '../../utils/cashRegister';
 import { uid } from '../../services/sheetService';
 import { CARATS, investedOf, isValued, valuationOf, valueOf } from '../../utils/wealth';
 import NameCombo from './NameCombo';
+import StockCheck from '../wealth/StockCheck';
 import { rememberInvestmentName, useInvestmentNames } from '../../hooks/useInvestmentNames';
 import { NATURES, guessNature, investmentAsset, investmentNote, isInvestmentCategory, linkedAsset, natureOf, parseInvestmentNote } from '../../utils/investments';
 
@@ -95,7 +96,7 @@ export default function TransactionForm({ open, onClose, initial, preset = null 
   const investing = form.type === 'expense' && inv.on;
   const nature = NATURES.find((x) => x.id === inv.nature) ?? NATURES[0];
   // Noms d'investissements déjà saisis (patrimoine, opérations, historique), en liste déroulante
-  const knownNames = useInvestmentNames();
+  const knownNames = useInvestmentNames(inv.on && inv.nature === 'actions');
 
   // Activer l'investissement range l'opération dans la catégorie Investissement
   const toggleInvest = () => {
@@ -362,6 +363,9 @@ export default function TransactionForm({ open, onClose, initial, preset = null 
                       setInv((i) => ({ ...i, name: o.name, nature: o.nature || i.nature, carat: o.nature === 'or' && o.symbol ? String(o.symbol) : i.carat }))
                     }
                   />
+                  {nature.kind === 'stock' && (
+                    <StockCheck name={inv.name} quantity={Number(String(inv.quantity).replace(/\s/g, '').replace(',', '.')) || 0} cost={Number(String(form.amount).replace(/\s/g, '').replace(',', '.')) || 0} className="min-[420px]:col-span-2" />
+                  )}
                   <label className="flex min-w-0 flex-col gap-1.5">
                     <span className="label">{nature.kind === 'gold' ? 'Poids (g)' : nature.kind === 'stock' ? 'Nombre de titres' : 'Surface (m²)'}</span>
                     <input inputMode="decimal" value={inv.quantity} onChange={setI('quantity')} placeholder="Facultatif" className="input" />

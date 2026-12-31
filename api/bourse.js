@@ -1,5 +1,5 @@
 /**
- * Fonction serverless Vercel : derniers cours de la Bourse de Casablanca.
+ * Fonction serverless Vercel : derniers cours de la Bourse de Casablanca, et de quelques actions étrangères (FOREIGN).
  * Lit le bandeau des cours de la page d'accueil du site officiel (casablanca-bourse.com), que le navigateur
  * ne peut pas lire directement depuis un autre site. Réponse gardée 5 min par Vercel pour ménager le site.
  * Aussi utilisée par le serveur de développement (voir vite.config.js).
@@ -46,6 +46,8 @@ r8IWKIMxzxLPv5Kt3ePKcUdvkBU/smqujSczTzzSjIoR5QqQA6lN1ZRSnuHIWCvh
 JEltkYnTAH41QJ6SAWO66GrrUESwN/cgZzL4JLEqz1Y=
 -----END CERTIFICATE-----`;
 const SOURCE = 'https://www.casablanca-bourse.com/';
+// Actions étrangères suivies : page Boursorama de la valeur, cours converti en MAD au taux du jour
+const FOREIGN = [{ name: 'DANONE', market: 'Paris', currency: 'EUR', url: 'https://www.boursorama.com/cours/1rPBN/' }];
 const number = (s) => Number(String(s).replace(/[\s\u00a0\u202f]|&nbsp;/g, '').replace(',', '.'));
 const ENTITIES = { '&amp;': '&', '&#039;': "'", '&quot;': '"', '&nbsp;': ' ' };
 
@@ -80,11 +82,33 @@ function read(url) {
   });
 }
 
+/** Cours de la valeur affichée par une page Boursorama : { price, change, currency }. */
+export function parseForeign(html) {
+  const at = html.indexOf('class="c-faceplate__price');
+  const block = at < 0 ? '' : html.slice(at, at + 1500);
+  const price = number(/data-ist-last>([^<]+)</.exec(block)?.[1] ?? '');
+  const currency = /price-currency">\s*([A-Z]{3})/.exec(block)?.[1];
+  const change = number((/data-ist-variation>([^<]+)</.exec(block)?.[1] ?? '').replace('%', '').replace('−', '-'));
+  if (!(price > 0) || !currency) throw new Error('Cours illisible');
+  return { price, currency, change: Number.isFinite(change) ? change : 0 };
+}
+
+async function fetchForeign({ name, market, currency, url }) {
+  const [page, rates] = await Promise.all([read(url), read(`https://open.er-api.com/v6/latest/${currency}`).then(JSON.parse)]);
+  const quote = parseForeign(page);
+  const rate = rates?.rates?.MAD;
+  if (quote.currency !== currency || !(rate > 0)) throw new Error('Devise ou taux inattendu');
+  return { name, market, currency, local: quote.price, change: quote.change, price: Math.round(quote.price * rate * 100) / 100 };
+}
+
 export async function fetchQuotes() {
+  // Une action étrangère illisible ne bloque pas les autres : l'app garde alors son dernier cours connu
+  const foreign = Promise.allSettled(FOREIGN.map(fetchForeign));
   const quotes = parseQuotes(await read(SOURCE));
   // Page changée ou incomplète : mieux vaut une erreur que des cours faux
   if (quotes.length < 20) throw new Error('Cours illisibles');
-  return { ok: true, at: new Date().toISOString(), quotes };
+  const others = (await foreign).filter((r) => r.status === 'fulfilled').map((r) => r.value);
+  return { ok: true, at: new Date().toISOString(), quotes: [...quotes, ...others] };
 }
 
 export default async function handler(req, res) {
