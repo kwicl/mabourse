@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { ArrowDownLeft, ArrowDownRight, ArrowUpRight, Eye, EyeOff, Scale, Wallet } from 'lucide-react';
 import Card from '../components/ui/Card';
 import KpiCard from '../components/KpiCard';
+import BourseCard from '../components/BourseCard';
+import { useInvestments } from '../hooks/useInvestments';
 import BalanceChart, { seriesColors } from '../components/charts/BalanceChart';
 import DailySpending from '../components/DailySpending';
 import PeriodBars from '../components/PeriodBars';
@@ -71,6 +73,7 @@ function SeriesToggle({ visible, onToggle, totals, masked = [], series = SERIES 
 export default function Dashboard({ onEdit }) {
   const { transactions, categories, accounts, budgets, categoryById } = useFinance();
   const { period, range: r } = usePeriod(transactions);
+  const hasStocks = useInvestments().stocks.length > 0;
   // Solde, revenus et cash flow masqués par défaut (confidentialité) ; le choix est mémorisé sur l'appareil
   const [hidePrivate, setHidePrivate] = useState(() => {
     try {
@@ -139,9 +142,9 @@ export default function Dashboard({ onEdit }) {
       {/* Sélecteur de période global, partagé avec la page Opérations */}
       <PeriodPicker />
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
         {/* Dépenses de la période mises en avant */}
-        <div className="glass glass-hover animate-fade-up relative col-span-2 min-w-0 overflow-hidden p-5 sm:col-span-3 sm:p-6 xl:col-span-1">
+        <div className={`glass glass-hover animate-fade-up relative col-span-2 min-w-0 overflow-hidden p-5 sm:p-6 ${hasStocks ? 'sm:col-span-3' : 'sm:col-span-6'}`}>
           {/* Teinte propre aux dépenses : voile rouge + liseré, posés sur le verre du thème */}
           <div
             className="pointer-events-none absolute inset-0 rounded-[inherit] border border-error/60"
@@ -157,7 +160,7 @@ export default function Dashboard({ onEdit }) {
               <ArrowUpRight size={16} strokeWidth={1.8} />
             </span>
           </div>
-          <div className="serif relative mt-4 whitespace-nowrap text-[32px] leading-[0.95] sm:text-[44px] xl:text-[38px] 2xl:text-[46px]">
+          <div className="serif relative mt-4 whitespace-nowrap text-[32px] leading-[0.95] sm:text-[40px]">
             <Amount value={s.cur.expense} animate />
           </div>
           <div className="relative mt-3 flex flex-wrap items-center gap-1.5 text-[13px]">
@@ -190,7 +193,9 @@ export default function Dashboard({ onEdit }) {
             ))}
           </div>
         </div>
+        <BourseCard hidden={hidePrivate} action={eyeButton} className="col-span-2 sm:col-span-3" />
         <KpiCard
+          className="sm:col-span-2"
           label="Solde total"
           value={s.balance}
           icon={Wallet}
@@ -201,6 +206,7 @@ export default function Dashboard({ onEdit }) {
         />
         {/* Le cash flow (revenus − dépenses) révèle les revenus : masqué avec eux */}
         <KpiCard
+          className="sm:col-span-2"
           label="Cash flow"
           value={s.cur.net}
           icon={Scale}
@@ -223,7 +229,7 @@ export default function Dashboard({ onEdit }) {
           hidden={hidePrivate}
           action={eyeButton}
           delay={120}
-          className="col-span-2 sm:col-span-1"
+          className="col-span-2"
         />
       </div>
 

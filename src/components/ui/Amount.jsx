@@ -9,12 +9,13 @@ const TWEEN = 550;
 /**
  * Montant avec décimales plus petites, et devise plus petite et grise (« 327 773,0 MAD »).
  * `sign` préfixe (+ / −) ; `hidden` masque le chiffre (solde caché).
+ * `round` : arrondi à l'unité, sans décimales.
  * `animate` : le chiffre glisse vers sa nouvelle valeur.
  *   - juste après un enregistrement : il défile comme une caisse (paliers + montant ajouté qui s'envole) ;
  *   - sinon (changement de période…) : il compte en douceur depuis la valeur affichée.
  *   Joué même si le téléphone demande de réduire les animations (souvent activé par l'économie d'énergie).
  */
-export default function Amount({ value, sign = '', hidden = false, className = '', animate = false }) {
+export default function Amount({ value, sign = '', hidden = false, className = '', animate = false, round = false }) {
   const [shown, setShown] = useState(value);
   const [delta, setDelta] = useState(null);
   const [cash, setCash] = useState(false);
@@ -52,7 +53,8 @@ export default function Amount({ value, sign = '', hidden = false, className = '
     };
   }, [value, animate, hidden]);
 
-  const { number, currency } = moneyParts(animate ? shown : value);
+  const amount = animate ? shown : value;
+  const { number, currency } = moneyParts(round ? Math.round(amount) : amount);
   const [whole, decimals] = number.split(',');
   const rolling = animate && cash && shown !== value;
   return (
@@ -60,7 +62,7 @@ export default function Amount({ value, sign = '', hidden = false, className = '
       <span className={rolling ? 'cash-rolling' : ''}>
         {hidden ? '••••••' : `${sign}${whole}`}
         {/* Chiffres après la virgule : plus petits */}
-        {!hidden && decimals && <span className="text-[0.68em]">,{decimals}</span>}
+        {!hidden && !round && decimals && <span className="text-[0.68em]">,{decimals}</span>}
       </span>
       <span className="ml-[0.25em] font-sans text-[0.55em] font-medium tracking-wide text-fg-muted">{currency}</span>
       {delta && !hidden && (

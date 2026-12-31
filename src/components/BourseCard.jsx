@@ -1,0 +1,116 @@
+import { ArrowUpRight, CandlestickChart, TriangleAlert } from 'lucide-react';
+import Amount from './ui/Amount';
+import { useFinance } from '../context/FinanceContext';
+import { useInvestments } from '../hooks/useInvestments';
+import { navigate } from '../hooks/useHashRoute';
+import { money, pct } from '../utils/format';
+
+// Décor : chandeliers [bas, hauteur, hausse] en % de la case ; ils ne représentent aucun cours réel
+const CANDLES = [[18, 20, 1], [26, 16, 0], [22, 24, 1], [34, 18, 1], [30, 20, 0], [28, 26, 1], [42, 18, 1], [38, 20, 0], [40, 28, 1], [54, 16, 1], [48, 20, 0], [52, 28, 1], [64, 20, 1], [62, 16, 0], [66, 26, 1]];
+
+const price = (v) => v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const moment = (iso) => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** Totaux des actions dont la plus-value est calculable, et celles qui attendent un nombre de titres. */
+export function stockTotals(stocks) {
+  const ready = stocks.filter((s) => s.ready);
+  const value = ready.reduce((s, p) => s + p.value, 0);
+  const cost = ready.reduce((s, p) => s + p.cost, 0);
+  return { ready, value, cost, gain: value - cost, missing: stocks.filter((s) => s.quote && !s.ready) };
+}
+
+/** Case de l'accueil : plus-value totale des actions de Casablanca, sur fond de chandeliers, avec un bandeau de cours. */
+export default function BourseCard({ hidden, action, className = '' }) {
+  const { bourse } = useFinance();
+  const { stocks } = useInvestments();
+  if (!stocks.length) return null;
+  const { ready, value, cost, gain, missing } = stockTotals(stocks);
+  const up = gain >= 0;
+  const tone = up ? 'success' : 'error';
+  const open = () => {
+    try {
+      localStorage.setItem('mabourse-wealth-tab', 'markets');
+    } catch {
+      /* stockage indisponible */
+    }
+    navigate('wealth');
+  };
+  return (
+    <div className={`glass glass-hover animate-fade-up relative flex min-w-0 flex-col overflow-hidden p-5 sm:p-6 ${className}`}>
+      <div
+        className="pointer-events-none absolute inset-0 rounded-[inherit] border"
+        style={{ borderColor: `rgb(var(--${tone}) / 0.55)`, background: `linear-gradient(140deg, rgb(var(--${tone}) / 0.3), rgb(var(--${tone}) / 0.06) 65%)` }}
+      />
+      <div className="pointer-events-none absolute inset-x-4 bottom-10 top-10 flex items-stretch gap-[2%] opacity-20" aria-hidden="true">
+        {CANDLES.map(([low, height, rise], i) => (
+          <span key={i} className="relative flex-1">
+            <span
+              className="bourse-candle absolute inset-x-0"
+              style={{ bottom: `${low}%`, height: `${height}%`, color: `rgb(var(--${rise ? 'success' : 'error'}))`, animationDelay: `${-i * 0.37}s`, animationDuration: `${2.4 + (i % 4) * 0.5}s` }}
+            />
+          </span>
+        ))}
+      </div>
+
+      <div className="relative flex items-center justify-between gap-2">
+        <span className="label flex min-w-0 items-center gap-2">
+          <span className={`bourse-live h-2 w-2 shrink-0 rounded-full ${bourse.state === 'error' ? 'bg-warning' : 'bg-success'}`} />
+          <span className="truncate">Plus-value bourse</span>
+        </span>
+        <span className="flex items-center gap-1">
+          {action}
+          <button type="button" onClick={open} className="flex h-8 w-8 items-center justify-center rounded-full bg-fg/10 transition hover:bg-fg/20" aria-label="Voir le détail de mes actions" title="Voir le détail">
+            <CandlestickChart size={16} strokeWidth={1.8} />
+          </button>
+        </span>
+      </div>
+
+      {ready.length ? (
+        <>
+          <div className={`serif relative mt-4 whitespace-nowrap text-[32px] leading-[0.95] sm:text-[40px] ${up ? 'text-success' : 'text-error'}`}>
+            <Amount value={Math.abs(gain)} sign={up ? '+' : '−'} hidden={hidden} animate />
+          </div>
+          <div className="relative mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
+            <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[15px] font-bold leading-none ${up ? 'bg-success/15 text-success' : 'bg-error/15 text-error'}`}>
+              <ArrowUpRight size={15} strokeWidth={2.5} className={up ? '' : 'rotate-90'} />
+              {pct(cost ? gain / cost : 0)}
+            </span>
+            <span className="text-fg-muted">
+              {hidden ? '••••' : money(value)} pour {hidden ? '••••' : money(cost)} investis
+            </span>
+          </div>
+        </>
+      ) : (
+        <p className="relative mt-4 text-[13px] text-fg-muted">{bourse.state === 'loading' ? 'Lecture des cours de Casablanca…' : bourse.quotes.length ? 'Indiquez le nombre de titres de vos actions pour calculer la plus-value.' : 'Cours de Casablanca indisponibles pour le moment.'}</p>
+      )}
+
+      {missing.length > 0 && (
+        <button type="button" onClick={open} className="relative mt-2 inline-flex items-center gap-1.5 self-start text-left text-[12px] font-medium text-warning hover:underline">
+          <TriangleAlert size={13} className="shrink-0" /> Hors {missing.map((m) => m.name).join(', ')} : nombre de titres manquant
+        </button>
+      )}
+
+      {/* Bandeau : cours de mes actions et variation du jour (doublé pour défiler sans coupure) */}
+      {stocks.some((s) => s.quote) && (
+        <div className="relative -mx-5 mt-auto overflow-hidden pt-4 sm:-mx-6">
+          <div className="bourse-tape flex w-max text-[12px]">
+            {[0, 1].map((copy) => (
+              <div key={copy} className="flex min-w-[640px] shrink-0 justify-around" aria-hidden={copy === 1}>
+                {stocks.filter((s) => s.quote).map((s) => (
+                  <span key={s.id} className="inline-flex items-center gap-1.5 whitespace-nowrap px-4">
+                    <b>{s.name}</b>
+                    <span className="num">{price(s.price)}</span>
+                    <span className={s.change > 0 ? 'text-success' : s.change < 0 ? 'text-error' : 'text-fg-muted'}>
+                      {s.change > 0 ? '▲' : s.change < 0 ? '▼' : '='} {Math.abs(s.change).toFixed(2).replace('.', ',')} %
+                    </span>
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+          {bourse.at && <p className="px-5 pt-1.5 text-[11px] text-fg-muted sm:px-6">Casablanca · cours lus le {moment(bourse.at)}{bourse.state === 'error' ? ' (hors ligne)' : ''}</p>}
+        </div>
+      )}
+    </div>
+  );
+}

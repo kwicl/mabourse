@@ -38,9 +38,9 @@ const LIQUID_RAMP = ['#FF8F5E', '#7CB8FF', '#C79BFF', '#5EE0C0', '#FFD166', '#FF
  * Types d'investissement (terrain, immeuble, actions, or). Pris dans la palette du thème quand elle a
  * des teintes assez différentes ; sinon, teintes de base tirées vers l'accent (voir tokensOf).
  */
-const TYPES = { terrain: '#3E9A55', immeuble: '#B5489A', actions: '#2F7FD0', or: '#D9A21B' };
-const ORIGIN_TYPES = { terrain: ORIGIN_RAMP[3], immeuble: ORIGIN_RAMP[4], actions: ORIGIN_RAMP[1], or: ORIGIN_RAMP[2] };
-const LIQUID_TYPES = { terrain: LIQUID_RAMP[3], immeuble: LIQUID_RAMP[2], actions: LIQUID_RAMP[1], or: LIQUID_RAMP[4] };
+const TYPES = { terrain: '#3E9A55', immeuble: '#6B52C8', actions: '#2F7FD0', or: '#D9A21B' };
+const ORIGIN_TYPES = { terrain: ORIGIN_RAMP[3], immeuble: '#6F5FB5', actions: ORIGIN_RAMP[1], or: ORIGIN_RAMP[2] };
+const LIQUID_TYPES = { terrain: LIQUID_RAMP[3], immeuble: '#9A8CFF', actions: LIQUID_RAMP[1], or: LIQUID_RAMP[4] };
 const ownTypes = (id) => (id === LIQUID ? LIQUID_TYPES : isOrigin(id) ? ORIGIN_TYPES : null);
 
 export const THEMES = [
@@ -175,8 +175,8 @@ export function tokensOf(theme) {
     // Palette des graphiques par rang (sur carte) : uniquement accent + texte de carte + carte
     ramp: theme.ramp || [A, F, mix(A, F, 0.5), mix(A, S, 0.45), mix(F, S, 0.4), mix(A, F, 0.25), mix(A, F, 0.75), mix(F, S, 0.6)],
     other: theme.other || mix(F, S, 0.72),
-    // Types d'investissement, lisibles sur carte
-    types: Object.fromEntries(Object.entries(ownTypes(theme.id) ?? TYPES).map(([k, c]) => [k, ensure(ownTypes(theme.id) ? c : mix(c, theme.accent, 0.2), S, 3)])),
+    // Types d'investissement, lisibles sur carte (le violet n'est pas mélangé à l'accent : il virerait au rose)
+    types: Object.fromEntries(Object.entries(ownTypes(theme.id) ?? TYPES).map(([k, c]) => [k, ensure(ownTypes(theme.id) || k === 'immeuble' ? c : mix(c, theme.accent, 0.2), S, 3)])),
     // Rapports de contraste (pour l'écran de démonstration)
     ratios: {
       main: contrast(onMain, theme.main),

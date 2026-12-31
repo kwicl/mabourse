@@ -18,6 +18,8 @@ import { withVisual } from '../utils/categoryVisual';
 import { canonicalCategory, dedupeCategories, withCanonicalCategory } from '../utils/categoryMerges';
 import { assetFromTx, assetIdFor, investmentNote, isInvestmentCategory, natureOf, parseInvestmentNote, txIdOf } from '../utils/investments';
 import { isValued, valueOf } from '../utils/wealth';
+import { atMarketPrice } from '../utils/bourse';
+import { useQuotes } from '../hooks/useQuotes';
 
 const { SHEETS } = api;
 const FinanceContext = createContext(null);
@@ -291,6 +293,8 @@ export function FinanceProvider({ children }) {
   // Biens : onglet Patrimoine (s'il est synchronisé) + investissements décrits dans les lignes de
   // dépense « Investissement · … » du Google Sheet, communs à tous les appareils. La ligne du Sheet
   // fait foi pour le nom, la nature, la quantité, le prix et la valorisation.
+  // Actions cotées à Casablanca : valorisées au dernier cours connu.
+  const bourse = useQuotes();
   const assets = useMemo(() => {
     const base = data.assets ?? [];
     const fromSheet = new Map();
@@ -306,8 +310,8 @@ export function FinanceProvider({ children }) {
       const { kind, subtype, name, quantity, cost, price, date } = d;
       return { ...a, kind, subtype, name, quantity, cost, price, date };
     });
-    return [...merged, ...[...fromSheet.values()].filter((a) => !known.has(a.id))];
-  }, [data.assets, data.transactions]);
+    return [...merged, ...[...fromSheet.values()].filter((a) => !known.has(a.id))].map((a) => atMarketPrice(a, bourse.quotes));
+  }, [data.assets, data.transactions, bourse.quotes]);
 
   // Investissement (catégorie Investissement, ou achat suivi dans le patrimoine) : retiré des dépenses
   const transactions = useMemo(() => {
@@ -357,6 +361,7 @@ export function FinanceProvider({ children }) {
     () => ({
       ...data,
       assets,
+      bourse,
       categories,
       investApi: { save: saveAsset, remove: removeAsset },
       transactions,
@@ -389,7 +394,7 @@ export function FinanceProvider({ children }) {
       },
       accountById: (id) => data.accounts.find((a) => a.id === id),
     }),
-    [data, assets, saveAsset, removeAsset, categories, transactions, budgets, status, error, syncing, offline, pending, flush, refresh, syncSource, importing, unlock, lock, crud, wealthSynced],
+    [data, bourse, assets, saveAsset, removeAsset, categories, transactions, budgets, status, error, syncing, offline, pending, flush, refresh, syncSource, importing, unlock, lock, crud, wealthSynced],
   );
 
   return <FinanceContext.Provider value={value}>{children}</FinanceContext.Provider>;

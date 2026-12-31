@@ -8,6 +8,7 @@ import { money, pct } from '../../utils/format';
 import { CARATS, assetHistory, fetchGoldSpot, gainOf, gainPct, goldPriceFor, investedOf, subtypeLabel, valuationOf, valueOf } from '../../utils/wealth';
 import { Sparkline } from './WealthCharts';
 import { GainPill, Stat } from './RealEstate';
+import StockGains from './StockGains';
 
 /** Initiales du ticker dans une pastille. */
 function Ticker({ a }) {
@@ -165,7 +166,7 @@ function GoldPanel({ golds, hidden, onAdd, onEdit, valuations, total }) {
   );
 }
 
-export default function Markets({ hidden, onAdd, onEdit }) {
+export default function Markets({ hidden, onAdd, onEdit, onEditTx }) {
   const { assets, valuations } = useFinance();
   const stocks = assets.filter((a) => a.kind === 'stock').sort((a, b) => valueOf(b) - valueOf(a));
   const golds = assets.filter((a) => a.kind === 'gold').sort((a, b) => valueOf(b) - valueOf(a));
@@ -195,6 +196,8 @@ export default function Markets({ hidden, onAdd, onEdit }) {
           </div>
         </div>
       </div>
+
+      <StockGains hidden={hidden} onEdit={onEdit} onEditTx={onEditTx} />
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-5">
         <Card

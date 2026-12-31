@@ -11,12 +11,17 @@ import { shiftMonth, totalsBetween } from '../utils/stats';
 import { compact, monthKey, monthLabel } from '../utils/format';
 
 const INCOME = '#1F3A7A'; // bleu marine
-const EXPENSE = '#8E1B3A'; // grenat
-const SAVING = '#2E9D62'; // vert
+const EXPENSE = '#A9B0BA'; // gris
+const SAVING = '#B4E61E'; // lime
 // Investissements : or, traversé d'un fin éclat argent diamant
 const INVEST_STOPS = ['#C8921A', '#E3B23C', '#D9A21B', '#C8921A', '#D9A21B', '#F3DC96', '#DCE6F2', '#FFFFFF', '#DCE6F2', '#F3DC96', '#D9A21B', '#C8921A'];
 const swatch = (stops) => `linear-gradient(110deg, ${stops.join(', ')})`;
 const DEFICIT = '#E0483E';
+// Chiffres écrits dans les blocs : noirs, sauf sur le bleu marine où ils seraient illisibles
+const BLACK = '#111111';
+const INK = { income: '#FFFFFF', expense: BLACK, saving: BLACK, invested: BLACK };
+// En milliers, sans virgule : 47 518 devient « 48k »
+const thousands = (v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(Math.round(v)));
 const MAX_MONTHS = 24; // au-delà, une barre par année
 
 /**
@@ -111,15 +116,19 @@ function Stack({ x, width, background, payload, index, top, colors, surface, hid
     parts.push({ id: 'invested', fill: colors.invested, v: invested, x, w: width, y: summit, h: px(invested) });
   }
   const rate = hidden ? null : savingRate(payload);
-  // Montant écrit dans son bloc s'il y tient (à la verticale si le bloc est étroit) ; sinon il se lit au toucher
-  const number = (value, { x: left, w, y: from, h }) => {
-    const narrow = w < 36;
-    if (h < (narrow ? 34 : 15) || w < 11) return null;
+  // Montant écrit dans son bloc : à plat s'il y tient, sinon à la verticale, sinon il se lit au toucher
+  const number = (value, { x: left, w, y: from, h }, color) => {
+    const label = thousands(value);
+    const long = (f) => label.length * f * 0.6;
+    const flat = [11, 10, 9, 8].find((f) => w >= long(f) && h >= f + 1);
+    const size = flat ?? [11, 9, 8].find((f) => h >= long(f) + 4 && w >= f);
+    if (!size) return null;
+    const narrow = !flat;
     const cx = left + w / 2;
     const cy = from + h / 2;
     return (
-      <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central" transform={narrow ? `rotate(-90 ${cx} ${cy})` : undefined} fontSize={11} fontWeight={700} fill="#fff" stroke="rgb(0 0 0 / 0.7)" strokeWidth={2.8} paintOrder="stroke">
-        {compact(value)}
+      <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central" transform={narrow ? `rotate(-90 ${cx} ${cy})` : undefined} fontSize={size} fontWeight={700} fill={color}>
+        {label}
       </text>
     );
   };
@@ -148,8 +157,8 @@ function Stack({ x, width, background, payload, index, top, colors, surface, hid
             </text>
           );
         })()}
-        {expense > 0 && number(expense, { ...right, y: base - px(expense), h: px(expense) })}
-        {parts.filter((p) => ['income', 'saving', 'invested'].includes(p.id)).map((p) => <g key={p.id}>{number(p.v, p)}</g>)}
+        {expense > 0 && number(expense, { ...right, y: base - px(expense), h: px(expense) }, INK.expense)}
+        {parts.filter((p) => ['income', 'saving', 'invested'].includes(p.id)).map((p) => <g key={p.id}>{number(p.v, p, INK[p.id])}</g>)}
       </g>
     </g>
   );
@@ -180,17 +189,17 @@ function Tip({ active, payload, colors, hidden }) {
 
 /**
  * Revenus, dépenses, épargne et investissements de la période choisie, dans une même barre.
- * Revenus en bleu marine, dépenses en grenat, épargne en vert, investissements dorés avec des éclats argent diamant animés.
+ * Revenus en bleu marine, dépenses en gris, épargne en lime, investissements dorés avec des éclats argent diamant animés.
  * `hidden` : revenus et épargne masqués (ils ne sont alors ni écrits ni dessinés).
  */
 export default function PeriodBars({ transactions, range, label, hidden = false }) {
   const t = useChartTheme();
   const id = useId().replace(/:/g, '');
   const colors = {
-    // Seuil de contraste bas : le bleu marine et le grenat gardent leur teinte sur carte claire ou sombre
+    // Seuils de contraste bas : le bleu marine, le gris et le lime gardent leur teinte sur carte claire ou sombre
     income: ensure(INCOME, t.surface, 2),
-    expense: ensure(EXPENSE, t.surface, 2),
-    saving: ensure(SAVING, t.surface, 3),
+    expense: ensure(EXPENSE, t.surface, 1.3),
+    saving: ensure(SAVING, t.surface, 1.3),
     savingInk: ensure(SAVING, t.surface, 4.5),
     invested: swatch(INVEST_STOPS),
     deficit: ensure(DEFICIT, t.surface, 3),
@@ -238,13 +247,13 @@ export default function PeriodBars({ transactions, range, label, hidden = false 
               <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: l.color }} />
               {l.name}
             </span>
-            <span className="serif text-[17px]"><Amount value={l.value} hidden={hidden && l.secret} animate /></span>
+            <span className="serif text-[17px]"><Amount value={l.value} hidden={hidden && l.secret} animate round /></span>
           </div>
         ))}
       </div>
       <ChartBox height={300}>
         {/* key : les barres repoussent à chaque changement de période */}
-        <ComposedChart key={`${range.from}-${range.to}`} data={rows} margin={{ top: 34, right: 8, left: 0, bottom: 0 }} barCategoryGap="22%">
+        <ComposedChart key={`${range.from}-${range.to}`} data={rows} margin={{ top: 34, right: 8, left: 0, bottom: 0 }} barCategoryGap="9%">
           <defs>
             <Metal id={`gold-${id}`} stops={INVEST_STOPS} seconds={3.2} span={70} slope={1.8} />
           </defs>
@@ -254,7 +263,7 @@ export default function PeriodBars({ transactions, range, label, hidden = false 
           <Tooltip content={<Tip colors={colors} hidden={hidden} />} cursor={{ fill: t.cursor, fillOpacity: 0.12 }} />
           <Bar
             dataKey="total"
-            maxBarSize={110}
+            maxBarSize={84}
             shape={<Stack top={domain[1]} colors={fills} surface={t.surface} hidden={hidden} />}
             isAnimationActive={false}
           />

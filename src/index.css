@@ -589,3 +589,44 @@
 .wtl-fade {
   transition: opacity 0.2s ease;
 }
+
+/* Case bourse : chandeliers qui montent et descendent, voyant de cours, bandeau défilant */
+.bourse-candle {
+  border-radius: 2px;
+  background: currentColor;
+  animation: bourse-candle 2.8s ease-in-out infinite alternate;
+}
+.bourse-candle::before {
+  content: '';
+  position: absolute;
+  left: calc(50% - 0.5px);
+  top: -35%;
+  bottom: -35%;
+  width: 1px;
+  background: currentColor;
+}
+@keyframes bourse-candle {
+  from {
+    transform: translateY(12%) scaleY(0.6);
+  }
+  to {
+    transform: translateY(-14%) scaleY(1.15);
+  }
+}
+.bourse-live {
+  animation: bourse-live 1.6s ease-in-out infinite;
+}
+@keyframes bourse-live {
+  50% {
+    opacity: 0.3;
+    transform: scale(0.7);
+  }
+}
+.bourse-tape {
+  animation: bourse-tape 22s linear infinite;
+}
+@keyframes bourse-tape {
+  to {
+    transform: translateX(-50%);
+  }
+}

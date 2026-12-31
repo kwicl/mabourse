@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Building2, CircleDollarSign, Coins, LandPlot } from 'lucide-react';
 import { investedOf, isValued, valueOf } from '../../utils/wealth';
-import { NATURES, guessNature, natureOf } from '../../utils/investments';
+import { NATURES } from '../../utils/investments';
 import { money } from '../../utils/format';
 import InView from '../ui/InView';
 import { useChartTheme } from '../../hooks/useChartTheme';
@@ -12,7 +12,7 @@ const PER_ROW = 5; // points par rangée
 const MAX_DOTS = 50; // environ, pour la plus grosse colonne : fixe la valeur d'un point
 const LEVEL = 34; // écart entre deux lignes de type (px)
 const HEAD = 22; // marge au-dessus de la première ligne (px)
-const BOX = 18; // hauteur du cartouche de date (px)
+const BOX = 16; // hauteur du cartouche de date (px), quand la date est écrite à plat
 
 const LEVELS = {
   terrain: { label: 'Terrain', Icon: LandPlot },
@@ -23,8 +23,7 @@ const LEVELS = {
 
 const dateOf = (iso) => new Date(`${String(iso).slice(0, 10)}T12:00:00`);
 const plain = (v) => Math.round(v).toLocaleString('fr-FR');
-// Une opération pas encore suivie (id « tx- ») n'a pas de nature : elle se devine d'après son nom
-const kindOf = (a) => (String(a.id).startsWith('tx-') ? guessNature(a.name) : natureOf(a));
+const kindOf = (a) => a.nature; // voir useInvestments
 
 /** Largeur suivie dès que l'élément apparaît (la frise peut naître vide, puis se remplir). */
 function useWidth() {
@@ -143,7 +142,7 @@ export default function InvestTimeline({ items, hidden, onSelect }) {
   const { columns, levels, top, unit } = useMemo(() => {
     const list = items.filter((a) => a.date).sort((a, b) => dateOf(a.date) - dateOf(b.date));
     if (!list.length || !width) return { columns: [], levels: [], top: new Map(), unit: 1 };
-    const cols = columnsOf(list, Math.max(2, Math.floor((width - gutter) / (small ? 38 : 54)))).map((c) => ({ ...c, total: c.items.reduce((s, a) => s + investedOf(a), 0) }));
+    const cols = columnsOf(list, Math.max(2, Math.floor((width - gutter) / (small ? 24 : 34)))).map((c) => ({ ...c, total: c.items.reduce((s, a) => s + investedOf(a), 0) }));
     const sums = new Map();
     for (const a of list) sums.set(kindOf(a), (sums.get(kindOf(a)) ?? 0) + investedOf(a));
     return {
@@ -171,7 +170,18 @@ export default function InvestTimeline({ items, hidden, onSelect }) {
   const col = columns.length ? (width - gutter) / columns.length : 0;
   const pitch = Math.min(10, (col - 2) / PER_ROW);
   const boxTop = HEAD + levels.length * LEVEL;
-  const dotsTop = boxTop + BOX + 26;
+  // Dates et montants : à plat s'ils tiennent tous dans leur colonne, sinon tous à la verticale
+  const dateSize = small ? 7 : 8.5;
+  const sumSize = small ? 9 : 11.5;
+  const sumOf = (c) => (hidden ? '••••' : plain(c.total));
+  const dateLength = Math.max(0, ...columns.map((c) => c.label.length)) * dateSize * 0.68;
+  const sumLength = Math.max(0, ...columns.filter((c) => c.items.length).map((c) => sumOf(c).length)) * sumSize * 0.56;
+  const boxWidth = Math.min(col - 3, 58);
+  const uprightDates = dateLength > boxWidth - 3;
+  const uprightSums = sumLength > col - 1;
+  const boxHeight = uprightDates ? Math.ceil(dateLength) + 8 : BOX;
+  const sumHeight = uprightSums ? Math.ceil(sumLength) + 4 : 14;
+  const dotsTop = boxTop + boxHeight + sumHeight + 12;
   const dotRows = hidden ? 0 : Math.max(0, ...columns.map((c) => Math.ceil(dotsOf(c, levels, unit).length / PER_ROW)));
   const height = dotsTop + dotRows * pitch + 4;
   const active = pinned ?? hover;
@@ -218,7 +228,9 @@ export default function InvestTimeline({ items, hidden, onSelect }) {
                   const lit = active === c.key;
                   const major = c.items.some((a) => top.has(a.id));
                   const gap = Math.min(11, (col - 10) / Math.max(1, c.items.length - 1));
-                  const w = Math.min(col - 3, 58);
+                  const w = uprightDates ? Math.min(boxWidth, 20) : boxWidth;
+                  const dateY = boxTop + boxHeight / 2 + 0.5;
+                  const sumY = boxTop + boxHeight + 5 + sumHeight / 2;
                   const dots = hidden ? [] : dotsOf(c, levels, unit);
                   const left = cx - ((Math.min(dots.length, PER_ROW) - 1) * pitch) / 2;
                   return (
@@ -237,13 +249,13 @@ export default function InvestTimeline({ items, hidden, onSelect }) {
                           </g>
                         );
                       })}
-                      <rect x={cx - w / 2} y={boxTop} width={w} height={BOX} rx={2.5} fill={ink} fillOpacity={c.items.length ? 1 : 0.3} />
-                      <text x={cx} y={boxTop + BOX / 2 + 0.5} textAnchor="middle" dominantBaseline="central" fontSize={small ? 8 : 10} fontWeight={700} letterSpacing="0.04em" fill={c.items.length ? onInk : 'currentColor'} fillOpacity={c.items.length ? 1 : 0.6}>
+                      <rect x={cx - w / 2} y={boxTop} width={w} height={boxHeight} rx={2.5} fill={ink} fillOpacity={c.items.length ? 1 : 0.3} />
+                      <text x={cx} y={dateY} transform={uprightDates ? `rotate(-90 ${cx} ${dateY})` : undefined} textAnchor="middle" dominantBaseline="central" fontSize={dateSize} fontWeight={700} letterSpacing="0.04em" fill={c.items.length ? onInk : 'currentColor'} fillOpacity={c.items.length ? 1 : 0.6}>
                         {c.label.toUpperCase()}
                       </text>
                       {c.items.length > 0 && (
-                        <text x={cx} y={boxTop + BOX + 12} textAnchor="middle" dominantBaseline="central" fontSize={small ? 9.5 : 12} fontWeight={major ? 800 : 600} fill={major ? text : 'currentColor'}>
-                          {hidden ? '••••' : plain(c.total)}
+                        <text x={cx} y={sumY} transform={uprightSums ? `rotate(-90 ${cx} ${sumY})` : undefined} textAnchor="middle" dominantBaseline="central" fontSize={sumSize} fontWeight={major ? 800 : 600} fill={major ? text : 'currentColor'}>
+                          {sumOf(c)}
                         </text>
                       )}
                       {dots.map((dot, n) => {

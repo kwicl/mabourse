@@ -250,7 +250,7 @@ export default function Wealth({ onEdit: onEditTx, onAdd: onAddTx }) {
 
       {tab === 'overview' && <Overview hidden={hidden} onAdd={onAdd} />}
       {tab === 'realestate' && <RealEstate hidden={hidden} onAdd={onAdd} onEdit={onEdit} />}
-      {tab === 'markets' && <Markets hidden={hidden} onAdd={onAdd} onEdit={onEdit} />}
+      {tab === 'markets' && <Markets hidden={hidden} onAdd={onAdd} onEdit={onEdit} onEditTx={onEditTx} />}
       {tab === 'investments' && (
         <Investments hidden={hidden} onAddInvestment={() => onAddTx?.({ invest: true })} onEditTx={onEditTx} onEditAsset={onEdit} />
       )}
