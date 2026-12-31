@@ -1,4 +1,5 @@
 import { money } from './format';
+import { txIdOf } from './investments';
 
 /** Actions suivies (Casablanca et quelques étrangères) : reconnaît la société et le nombre de titres dans une saisie, calcule la plus-value. */
 const plain = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
@@ -73,6 +74,26 @@ export function stockName(note) {
 
 // Un prix d'achat par titre à plus de 10 fois du cours, dans un sens ou l'autre : le nombre de titres est faux ou absent
 export const plausible = (cost, quantity, price) => quantity > 0 && cost / quantity < price * 10 && cost / quantity > price / 10;
+
+/**
+ * true si l'achat noté dans une dépense est déjà compté dans une position du patrimoine (même société) :
+ *  - position saisie à la main : elle fait foi, sauf pour un achat plus récent d'un autre nombre de titres ;
+ *  - position née d'une autre opération : seulement si le nombre de titres et le montant sont les mêmes.
+ */
+export function alreadyHeld(t, assets, quotes) {
+  if (!isStockNote(t.note, quotes)) return false;
+  const quote = findQuote(t.note, quotes);
+  if (!quote) return false;
+  const shares = sharesIn(t.note);
+  const amount = Number(t.amount) || 0;
+  return assets.some((a) => {
+    if (a.kind !== 'stock' || findQuote(`${a.symbol ?? ''} ${a.name}`, quotes)?.name !== quote.name) return false;
+    const quantity = Number(a.quantity) || 0;
+    const sameShares = shares > 0 && shares === quantity;
+    if (txIdOf(a)) return sameShares && Math.abs(quantity * (Number(a.cost) || 0) - amount) <= amount * 0.05;
+    return sameShares || String(t.date) <= String(a.date || '9999');
+  });
+}
 
 /**
  * Une ligne par achat : { id, name, quantity, cost, price, value, gain, change, ready }.

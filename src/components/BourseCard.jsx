@@ -9,11 +9,14 @@ import { money, pct } from '../utils/format';
 const CANDLES = [[18, 20, 1], [26, 16, 0], [22, 24, 1], [34, 18, 1], [30, 20, 0], [28, 26, 1], [42, 18, 1], [38, 20, 0], [40, 28, 1], [54, 16, 1], [48, 20, 0], [52, 28, 1], [64, 20, 1], [62, 16, 0], [66, 26, 1]];
 
 const price = (v) => v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const moment = (iso) => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const moment = (iso) => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 /** Actions étrangères suivies mais pas encore achetées : affichées pour leur cours seul. */
 export const followed = (stocks, quotes) =>
   quotes.filter((q) => q.market && !stocks.some((s) => s.quote?.name === q.name)).map((q) => ({ id: `q-${q.name}`, name: q.name, price: q.price, change: q.change, quote: q }));
+
+/** Actions étrangères (cours d'une autre place que Casablanca) et actions marocaines, comptées à part. */
+export const splitStocks = (stocks) => ({ local: stocks.filter((s) => !s.quote?.market), foreign: stocks.filter((s) => s.quote?.market) });
 
 /** Totaux des actions dont la plus-value est calculable, et celles qui attendent un nombre de titres. */
 export function stockTotals(stocks) {
@@ -23,22 +26,29 @@ export function stockTotals(stocks) {
   return { ready, value, cost, gain: value - cost, missing: stocks.filter((s) => !s.ready) };
 }
 
-/** Case de l'accueil : plus-value totale des actions de Casablanca, sur fond de chandeliers, avec un bandeau de cours. */
-export default function BourseCard({ hidden, action, className = '' }) {
+/**
+ * Case de l'accueil et du patrimoine : plus-value des actions de Casablanca, celle des actions internationales à part,
+ * sur fond de chandeliers, avec un bandeau de cours. `onOpen` : remplace l'ouverture de la page Patrimoine.
+ */
+export default function BourseCard({ hidden, action, onOpen, className = '' }) {
   const { bourse } = useFinance();
   const { stocks } = useInvestments();
   if (!stocks.length) return null;
-  const { ready, value, cost, gain, missing } = stockTotals(stocks);
+  const { local, foreign } = splitStocks(stocks);
+  const { ready, value, cost, gain } = stockTotals(local);
+  const abroad = stockTotals(foreign);
+  const missing = stocks.filter((s) => !s.ready);
   const tape = [...stocks.filter((s) => s.quote), ...followed(stocks, bourse.quotes)];
   const up = gain >= 0;
   const tone = up ? 'success' : 'error';
   const open = () => {
+    if (onOpen) return onOpen();
     try {
       localStorage.setItem('mabourse-wealth-tab', 'markets');
     } catch {
       /* stockage indisponible */
     }
-    navigate('wealth');
+    return navigate('wealth');
   };
   return (
     <div className={`glass glass-hover animate-fade-up relative flex min-w-0 flex-col overflow-hidden p-5 sm:p-6 ${className}`}>
@@ -60,7 +70,7 @@ export default function BourseCard({ hidden, action, className = '' }) {
       <div className="relative flex items-center justify-between gap-2">
         <span className="label flex min-w-0 items-center gap-2">
           <span className={`bourse-live h-2 w-2 shrink-0 rounded-full ${bourse.state === 'error' ? 'bg-warning' : 'bg-success'}`} />
-          <span className="truncate">Plus-value bourse</span>
+          <span className="truncate">Plus-value bourse{foreign.length > 0 ? ' Casablanca' : ''}</span>
         </span>
         <span className="flex items-center gap-1">
           {action}
@@ -89,6 +99,21 @@ export default function BourseCard({ hidden, action, className = '' }) {
         <p className="relative mt-4 text-[13px] text-fg-muted">{bourse.state === 'loading' ? 'Lecture des cours de Casablanca…' : bourse.quotes.length ? 'Indiquez le nombre de titres de vos actions pour calculer la plus-value.' : 'Cours de Casablanca indisponibles pour le moment.'}</p>
       )}
 
+      {foreign.length > 0 && (
+        <div className="relative mt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-t border-fg/10 pt-3">
+          <span className="min-w-0">
+            <span className="label block">International stocks</span>
+            <span className="block text-[12px] text-fg-muted">{[...new Set(foreign.map((s) => s.quote.name))].join(', ')}</span>
+          </span>
+          {abroad.ready.length > 0 && (
+            <span className={`serif text-[20px] ${abroad.gain >= 0 ? 'text-success' : 'text-error'}`}>
+              <Amount value={Math.abs(abroad.gain)} sign={abroad.gain >= 0 ? '+' : '−'} hidden={hidden} />
+              <span className="ml-2 text-[13px] font-semibold">{pct(abroad.cost ? abroad.gain / abroad.cost : 0)}</span>
+            </span>
+          )}
+        </div>
+      )}
+
       {missing.length > 0 && bourse.quotes.length > 0 && (
         <button type="button" onClick={open} className="relative mt-2 inline-flex items-center gap-1.5 self-start text-left text-[12px] font-medium text-warning hover:underline">
           <TriangleAlert size={13} className="shrink-0" /> À compléter : {missing.map((m) => m.name).join(', ')}
@@ -104,7 +129,7 @@ export default function BourseCard({ hidden, action, className = '' }) {
                 {tape.map((s) => (
                   <span key={s.id} className="inline-flex items-center gap-1.5 whitespace-nowrap px-4">
                     <b>{s.name}</b>
-                    <span className="num">{price(s.price)}</span>
+                    <span key={s.price} className="quote-flash num">{price(s.price)}</span>
                     <span className={s.change > 0 ? 'text-success' : s.change < 0 ? 'text-error' : 'text-fg-muted'}>
                       {s.change > 0 ? '▲' : s.change < 0 ? '▼' : '='} {Math.abs(s.change).toFixed(2).replace('.', ',')} %
                     </span>

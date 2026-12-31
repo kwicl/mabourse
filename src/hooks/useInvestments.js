@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import { NATURES, guessNature, isInvestmentCategory, linkedAsset, natureOf } from '../utils/investments';
-import { isStockNote, sharesIn, stockName, stockPositions } from '../utils/bourse';
+import { alreadyHeld, isStockNote, sharesIn, stockName, stockPositions } from '../utils/bourse';
 
 // « Virement · Promo vente appart kenitra icl » donne « Promo vente appart kenitra »
 const shortName = (note) => stockName(note) || String(note).replace(/^(virement|ipo bourse|bourse)\s*·\s*/i, '').replace(/\s+icl$/i, '').trim();
@@ -9,7 +9,7 @@ const shortName = (note) => stockName(note) || String(note).replace(/^(virement|
 /**
  * Investissements saisis :
  *  - `items` : biens suivis dans le patrimoine, du plus récent au plus ancien ;
- *  - `unlinked` : dépenses rangées en Investissement mais pas encore suivies ;
+ *  - `unlinked` : dépenses rangées en Investissement mais pas encore suivies (ni déjà comptées dans une position boursière) ;
  *  - `timeline` : les deux réunis, pour la frise (`nature` : devinée d'après la note si l'achat n'est pas suivi) ;
  *  - `stocks` : achats d'actions, comparés au dernier cours de Casablanca.
  */
@@ -23,9 +23,9 @@ export function useInvestments() {
   const unlinked = useMemo(
     () =>
       transactions
-        .filter((t) => t.type === 'expense' && isInvestmentCategory(categoryById(t.categoryId, 'expense')) && !linkedAsset(assets, t.id))
+        .filter((t) => t.type === 'expense' && isInvestmentCategory(categoryById(t.categoryId, 'expense')) && !linkedAsset(assets, t.id) && !alreadyHeld(t, assets, bourse.quotes))
         .sort((x, y) => y.date.localeCompare(x.date)),
-    [transactions, assets, categoryById],
+    [transactions, assets, categoryById, bourse.quotes],
   );
   const timeline = useMemo(
     () => [

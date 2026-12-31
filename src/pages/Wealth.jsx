@@ -4,6 +4,7 @@ import Card from '../components/ui/Card';
 import Segmented from '../components/ui/Segmented';
 import Amount from '../components/ui/Amount';
 import AssetForm from '../components/wealth/AssetForm';
+import BourseCard from '../components/BourseCard';
 import RealEstate, { GainPill } from '../components/wealth/RealEstate';
 import Markets from '../components/wealth/Markets';
 import Investments from '../components/wealth/Investments';
@@ -79,7 +80,7 @@ function Starter({ onAdd }) {
   );
 }
 
-function Overview({ hidden, onAdd }) {
+function Overview({ hidden, onAdd, onOpenStocks }) {
   const { assets, valuations, accounts, transactions } = useFinance();
   const liquidity = useMemo(() => totalBalance(accounts, transactions), [accounts, transactions]);
   // Cash à part : les totaux des biens (immobilier, bourse, or) ne le comptent pas
@@ -91,6 +92,7 @@ function Overview({ hidden, onAdd }) {
 
   return (
     <div className="flex flex-col gap-5">
+      <BourseCard hidden={hidden} onOpen={onOpenStocks} />
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-5">
         <div className="flex min-w-0 flex-col gap-5 xl:col-span-2">
           {/* Biens : immobilier, bourse et or, sans le cash */}
@@ -248,7 +250,7 @@ export default function Wealth({ onEdit: onEditTx, onAdd: onAddTx }) {
 
       {(timeline.length > 0 || tab === 'investments') && <InvestTimeline items={timeline} hidden={hidden} onSelect={showInvestment} />}
 
-      {tab === 'overview' && <Overview hidden={hidden} onAdd={onAdd} />}
+      {tab === 'overview' && <Overview hidden={hidden} onAdd={onAdd} onOpenStocks={() => changeTab('markets')} />}
       {tab === 'realestate' && <RealEstate hidden={hidden} onAdd={onAdd} onEdit={onEdit} />}
       {tab === 'markets' && <Markets hidden={hidden} onAdd={onAdd} onEdit={onEdit} onEditTx={onEditTx} />}
       {tab === 'investments' && (

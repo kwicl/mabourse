@@ -12,6 +12,7 @@ import { uid } from '../../services/sheetService';
 import { CARATS, investedOf, isValued, valuationOf, valueOf } from '../../utils/wealth';
 import NameCombo from './NameCombo';
 import StockCheck from '../wealth/StockCheck';
+import { findQuote, isStockNote, sharesIn, stockName } from '../../utils/bourse';
 import { rememberInvestmentName, useInvestmentNames } from '../../hooks/useInvestmentNames';
 import { NATURES, guessNature, investmentAsset, investmentNote, isInvestmentCategory, linkedAsset, natureOf, parseInvestmentNote } from '../../utils/investments';
 
@@ -44,7 +45,7 @@ const invFromAsset = (a) => ({
 
 /** Formulaire d'ajout / édition rapide (modal). `initial` = transaction existante ou null. */
 export default function TransactionForm({ open, onClose, initial, preset = null }) {
-  const { categories, accounts, tx, categoriesApi, assets, valuationsApi, investApi } = useFinance();
+  const { categories, accounts, tx, categoriesApi, assets, valuationsApi, investApi, bourse } = useFinance();
   const [inv, setInv] = useState(blankInv);
   const setI = (k) => (v) => setInv((i) => ({ ...i, [k]: v?.target ? v.target.value : v }));
   const linked = initial ? linkedAsset(assets, initial.id) : undefined;
@@ -73,8 +74,9 @@ export default function TransactionForm({ open, onClose, initial, preset = null 
             : {
               ...blankInv,
               on: Boolean(preset?.invest || (initial?.type === 'expense' && isInvestmentCategory(cat))),
-              nature: guessNature(`${initial?.note ?? ''} ${cat?.name ?? ''}`),
-              name: initial?.note && initial.note !== cat?.name ? initial.note : '',
+              ...(initial && isStockNote(initial.note, bourse.quotes)
+                ? { nature: 'actions', name: findQuote(initial.note, bourse.quotes)?.name ?? (stockName(initial.note) || initial.note), quantity: String(sharesIn(initial.note) || '') }
+                : { nature: guessNature(`${initial?.note ?? ''} ${cat?.name ?? ''}`), name: initial?.note && initial.note !== cat?.name ? initial.note : '' }),
             },
       );
     }

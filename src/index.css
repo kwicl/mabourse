@@ -630,3 +630,13 @@
     transform: translateX(-50%);
   }
 }
+
+/* Cours qui vient de changer : bref éclat de couleur */
+@keyframes quote-flash {
+  from { background: rgb(var(--accent) / 0.35); }
+  to { background: transparent; }
+}
+.quote-flash {
+  border-radius: 6px;
+  animation: quote-flash 1.4s ease-out;
+}

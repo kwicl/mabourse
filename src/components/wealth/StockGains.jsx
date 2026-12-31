@@ -1,32 +1,60 @@
-import { Pencil, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { Pencil, Plus, RefreshCw } from 'lucide-react';
 import Amount from '../ui/Amount';
 import Card from '../ui/Card';
-import { followed, stockTotals } from '../BourseCard';
+import { followed, splitStocks, stockTotals } from '../BourseCard';
 import { quoteText } from '../../utils/bourse';
 import { useFinance } from '../../context/FinanceContext';
 import { useInvestments } from '../../hooks/useInvestments';
 import { money, pct } from '../../utils/format';
 
-/** Mes actions (Casablanca et étrangères suivies) : prix d'achat, dernier cours et plus-value de chacune. */
-export default function StockGains({ hidden, onEditTx, onEdit, onAdd }) {
-  const { bourse, assets } = useFinance();
+/** Mes actions : Casablanca d'un côté, International stocks de l'autre, chacune avec sa plus-value totale. */
+export default function StockGains(props) {
+  const { bourse } = useFinance();
   const { stocks } = useInvestments();
-  const watched = followed(stocks, bourse.quotes);
+  const { local, foreign } = splitStocks(stocks);
+  return (
+    <>
+      <StockList {...props} title="Mes actions · Bourse de Casablanca" stocks={local} watched={[]} />
+      <StockList {...props} title="International stocks" stocks={foreign} watched={followed(stocks, bourse.quotes)} />
+    </>
+  );
+}
+
+/** Une place : prix d'achat, dernier cours et plus-value de chaque action ; `watched` : actions suivies sans titres saisis. */
+function StockList({ title, stocks, watched, hidden, onEditTx, onEdit, onAdd }) {
+  const { bourse, assets } = useFinance();
+  const [reading, setReading] = useState(false);
+  const refresh = async () => {
+    setReading(true);
+    await bourse.reload();
+    setReading(false);
+  };
   if (!stocks.length && !watched.length) return null;
-  const { ready, gain } = stockTotals(stocks);
+  const { ready, value, cost, gain } = stockTotals(stocks);
   const edit = (s) => (s.tx ? onEditTx?.(s.tx) : onEdit?.(assets.find((a) => a.id === s.id)));
   return (
     <Card
-      title="Mes actions en bourse"
-      subtitle={bourse.at ? `Cours lus le ${new Date(bourse.at).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : 'Cours indisponibles'}
+      title={title}
+      subtitle={bourse.at ? `Cours lus le ${new Date(bourse.at).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', second: '2-digit' })}${bourse.state === 'error' ? ' (hors ligne)' : ''}` : 'Cours indisponibles'}
       action={
-        ready.length > 0 && (
-          <span className={`serif text-[20px] ${gain >= 0 ? 'text-success' : 'text-error'}`}>
-            <Amount value={Math.abs(gain)} sign={gain >= 0 ? '+' : '−'} hidden={hidden} />
-          </span>
-        )
+        <span className="flex items-center gap-2">
+          {ready.length > 0 && (
+            <span className={`serif text-[20px] ${gain >= 0 ? 'text-success' : 'text-error'}`}>
+              <Amount value={Math.abs(gain)} sign={gain >= 0 ? '+' : '−'} hidden={hidden} />
+            </span>
+          )}
+          <button type="button" onClick={refresh} disabled={reading} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-fg/10 transition hover:bg-fg/20" aria-label="Actualiser les cours" title="Actualiser les cours">
+            <RefreshCw size={15} className={reading ? 'animate-spin' : ''} />
+          </button>
+        </span>
       }
     >
+      {ready.length > 0 && (
+        <p className="mb-4 text-[13px] text-fg-muted">
+          Plus-value <b className={gain >= 0 ? 'text-success' : 'text-error'}>{pct(cost ? gain / cost : 0)}</b> · {hidden ? '••••' : money(value)} pour {hidden ? '••••' : money(cost)} investis
+        </p>
+      )}
       <ul className="flex flex-col divide-y divide-line">
         {stocks.map((s) => (
           <li key={s.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
@@ -37,12 +65,17 @@ export default function StockGains({ hidden, onEditTx, onEdit, onAdd }) {
               </span>
             </span>
             {s.ready ? (
-              <span className="shrink-0 text-right">
+              <span key={s.price} className="quote-flash shrink-0 text-right">
                 <Amount value={s.value} hidden={hidden} className="block text-[14px] font-semibold" />
                 <span className={`block text-[12px] font-medium ${s.gain >= 0 ? 'text-success' : 'text-error'}`}>
                   {hidden ? '••' : `${s.gain >= 0 ? '+' : '−'}${money(Math.abs(s.gain))} · ${pct(s.gain / s.cost)}`}
                 </span>
               </span>
+            ) : null}
+            {s.ready ? (
+              <button type="button" onClick={() => edit(s)} className="-mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-fg-muted transition hover:bg-fg/10 hover:text-fg" aria-label={`Modifier ${s.name}`} title="Modifier">
+                <Pencil size={15} />
+              </button>
             ) : (
               <button type="button" onClick={() => edit(s)} className="btn-ghost shrink-0 !px-3 text-xs">
                 <Pencil size={13} /> {!s.quote ? 'Corriger le nom' : s.quantity > 0 ? 'Vérifier' : 'Nombre de titres'}

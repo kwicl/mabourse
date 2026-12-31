@@ -1,7 +1,8 @@
 /**
  * Fonction serverless Vercel : derniers cours de la Bourse de Casablanca, et de quelques actions étrangères (FOREIGN).
  * Lit le bandeau des cours de la page d'accueil du site officiel (casablanca-bourse.com), que le navigateur
- * ne peut pas lire directement depuis un autre site. Réponse gardée 5 min par Vercel pour ménager le site.
+ * ne peut pas lire directement depuis un autre site. Réponse gardée 30 s par Vercel : quel que soit le nombre
+ * d'appareils, le site n'est lu qu'une fois toutes les 30 s au plus.
  * Aussi utilisée par le serveur de développement (voir vite.config.js).
  */
 import https from 'node:https';
@@ -93,11 +94,21 @@ export function parseForeign(html) {
   return { price, currency, change: Number.isFinite(change) ? change : 0 };
 }
 
+// Taux de change : publié une fois par jour, relu toutes les heures au plus
+const rates = new Map();
+async function madRate(currency) {
+  const known = rates.get(currency);
+  if (known && Date.now() - known.at < 3600000) return known.rate;
+  const rate = JSON.parse(await read(`https://open.er-api.com/v6/latest/${currency}`))?.rates?.MAD;
+  if (!(rate > 0)) throw new Error('Taux de change illisible');
+  rates.set(currency, { rate, at: Date.now() });
+  return rate;
+}
+
 async function fetchForeign({ name, market, currency, url }) {
-  const [page, rates] = await Promise.all([read(url), read(`https://open.er-api.com/v6/latest/${currency}`).then(JSON.parse)]);
+  const [page, rate] = await Promise.all([read(url), madRate(currency)]);
   const quote = parseForeign(page);
-  const rate = rates?.rates?.MAD;
-  if (quote.currency !== currency || !(rate > 0)) throw new Error('Devise ou taux inattendu');
+  if (quote.currency !== currency) throw new Error('Devise inattendue');
   return { name, market, currency, local: quote.price, change: quote.change, price: Math.round(quote.price * rate * 100) / 100 };
 }
 
@@ -114,7 +125,7 @@ export async function fetchQuotes() {
 export default async function handler(req, res) {
   try {
     const data = await fetchQuotes();
-    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=30');
     return res.status(200).json(data);
   } catch (e) {
     res.setHeader('Cache-Control', 'no-store');
