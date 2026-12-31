@@ -96,7 +96,8 @@ export function alreadyHeld(t, assets, quotes) {
 }
 
 /**
- * Une ligne par achat : { id, name, quantity, cost, price, value, gain, change, ready }.
+ * Une ligne par achat : { id, name, quantity, cost, price, value, gain, change, day, ready }.
+ * `change` : variation du jour en % ; `day` : ce qu'elle a rapporté ou coûté aujourd'hui, en MAD.
  * `ready` : société reconnue et nombre de titres connu, donc plus-value calculable.
  */
 export function stockPositions(entries, quotes) {
@@ -104,7 +105,7 @@ export function stockPositions(entries, quotes) {
     const quote = findQuote(e.text, quotes);
     const ready = Boolean(quote) && plausible(e.cost, e.quantity, quote.price);
     const value = ready ? e.quantity * quote.price : null;
-    return { ...e, quote, ready, price: quote?.price ?? null, change: quote?.change ?? 0, value, gain: ready ? value - e.cost : null };
+    return { ...e, quote, ready, price: quote?.price ?? null, change: quote?.change ?? 0, value, gain: ready ? value - e.cost : null, day: ready ? value - value / (1 + (quote.change ?? 0) / 100) : null };
   });
 }
 

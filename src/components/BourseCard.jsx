@@ -1,5 +1,6 @@
 import { ArrowUpRight, CandlestickChart, TriangleAlert } from 'lucide-react';
 import Amount from './ui/Amount';
+import DayChange from './wealth/DayChange';
 import { useFinance } from '../context/FinanceContext';
 import { useInvestments } from '../hooks/useInvestments';
 import { navigate } from '../hooks/useHashRoute';
@@ -23,7 +24,10 @@ export function stockTotals(stocks) {
   const ready = stocks.filter((s) => s.ready);
   const value = ready.reduce((s, p) => s + p.value, 0);
   const cost = ready.reduce((s, p) => s + p.cost, 0);
-  return { ready, value, cost, gain: value - cost, missing: stocks.filter((s) => !s.ready) };
+  const day = ready.reduce((s, p) => s + p.day, 0);
+  // Variation du jour de l'ensemble, rapportée à la valeur de la veille
+  const dayPct = value - day > 0 ? (day / (value - day)) * 100 : 0;
+  return { ready, value, cost, day, dayPct, gain: value - cost, missing: stocks.filter((s) => !s.ready) };
 }
 
 /**
@@ -35,7 +39,7 @@ export default function BourseCard({ hidden, action, onOpen, className = '' }) {
   const { stocks } = useInvestments();
   if (!stocks.length) return null;
   const { local, foreign } = splitStocks(stocks);
-  const { ready, value, cost, gain } = stockTotals(local);
+  const { ready, value, cost, gain, day, dayPct } = stockTotals(local);
   const abroad = stockTotals(foreign);
   const missing = stocks.filter((s) => !s.ready);
   const tape = [...stocks.filter((s) => s.quote), ...followed(stocks, bourse.quotes)];
@@ -90,6 +94,9 @@ export default function BourseCard({ hidden, action, onOpen, className = '' }) {
               <ArrowUpRight size={15} strokeWidth={2.5} className={up ? '' : 'rotate-90'} />
               {pct(cost ? gain / cost : 0)}
             </span>
+            <span className="inline-flex items-center gap-1.5 text-fg-muted">
+              Aujourd'hui <DayChange change={dayPct} amount={day} hidden={hidden} />
+            </span>
             <span className="text-fg-muted">
               {hidden ? '••••' : money(value)} pour {hidden ? '••••' : money(cost)} investis
             </span>
@@ -104,6 +111,7 @@ export default function BourseCard({ hidden, action, onOpen, className = '' }) {
           <span className="min-w-0">
             <span className="label block">International stocks</span>
             <span className="block text-[12px] text-fg-muted">{[...new Set(foreign.map((s) => s.quote.name))].join(', ')}</span>
+            {abroad.ready.length > 0 && <DayChange change={abroad.dayPct} amount={abroad.day} hidden={hidden} className="mt-1" />}
           </span>
           {abroad.ready.length > 0 && (
             <span className={`serif text-[20px] ${abroad.gain >= 0 ? 'text-success' : 'text-error'}`}>

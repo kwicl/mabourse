@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pencil, Plus, RefreshCw } from 'lucide-react';
 import Amount from '../ui/Amount';
 import Card from '../ui/Card';
+import DayChange from './DayChange';
 import { followed, splitStocks, stockTotals } from '../BourseCard';
 import { quoteText } from '../../utils/bourse';
 import { useFinance } from '../../context/FinanceContext';
@@ -31,7 +32,7 @@ function StockList({ title, stocks, watched, hidden, onEditTx, onEdit, onAdd }) 
     setReading(false);
   };
   if (!stocks.length && !watched.length) return null;
-  const { ready, value, cost, gain } = stockTotals(stocks);
+  const { ready, value, cost, gain, day, dayPct } = stockTotals(stocks);
   const edit = (s) => (s.tx ? onEditTx?.(s.tx) : onEdit?.(assets.find((a) => a.id === s.id)));
   return (
     <Card
@@ -53,6 +54,9 @@ function StockList({ title, stocks, watched, hidden, onEditTx, onEdit, onAdd }) 
       {ready.length > 0 && (
         <p className="mb-4 text-[13px] text-fg-muted">
           Plus-value <b className={gain >= 0 ? 'text-success' : 'text-error'}>{pct(cost ? gain / cost : 0)}</b> · {hidden ? '••••' : money(value)} pour {hidden ? '••••' : money(cost)} investis
+          <span className="mt-1.5 flex items-center gap-1.5">
+            Aujourd'hui <DayChange change={dayPct} amount={day} hidden={hidden} />
+          </span>
         </p>
       )}
       <ul className="flex flex-col divide-y divide-line">
@@ -60,6 +64,7 @@ function StockList({ title, stocks, watched, hidden, onEditTx, onEdit, onAdd }) 
           <li key={s.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[14px] font-semibold">{s.name}</span>
+              {s.quote && <DayChange key={s.change} change={s.change} amount={s.day} hidden={hidden} className="my-1" />}
               <span className="block text-[12px] text-fg-muted">
                 {s.ready ? `${s.quantity} × ${money(s.cost / s.quantity)} → ${quoteText(s.quote)}` : `Investi ${hidden ? '••••' : money(s.cost)}${s.quote ? ` · cours ${quoteText(s.quote)}` : ' · société non reconnue'}`}
               </span>
@@ -87,6 +92,7 @@ function StockList({ title, stocks, watched, hidden, onEditTx, onEdit, onAdd }) 
           <li key={q.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[14px] font-semibold">{q.name}</span>
+              <DayChange key={q.change} change={q.change} className="my-1" />
               <span className="block text-[12px] text-fg-muted">Cours {quoteText(q.quote)} · pas encore de titres saisis</span>
             </span>
             <button type="button" onClick={() => onAdd('stock', q.name)} className="btn-ghost shrink-0 !px-3 text-xs">
