@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ArrowDownLeft, ArrowDownRight, ArrowUpRight, Eye, EyeOff, Scale, Wallet } from 'lucide-react';
 import Card from '../components/ui/Card';
 import KpiCard from '../components/KpiCard';
+import IncomeFlow from '../components/IncomeFlow';
 import BourseCard from '../components/BourseCard';
 import { useInvestments } from '../hooks/useInvestments';
 import BalanceChart, { seriesColors } from '../components/charts/BalanceChart';
@@ -233,7 +234,10 @@ export default function Dashboard({ onEdit }) {
         />
       </div>
 
-      {/* Dépenses quotidiennes : juste sous les cases de soldes */}
+      {/* Où part chaque revenu : flux animé, des sources aux destinations */}
+      <IncomeFlow transactions={transactions} categories={categories} range={r} label={period.label} hidden={hidePrivate} action={eyeButton} />
+
+      {/* Dépenses quotidiennes : sous le flux des revenus */}
       <DailySpending daily={s.daily} transactions={transactions} categories={categories} label={chartLabel} />
 
       {/* Une barre par mois : dépenses, épargne, revenus et investissements */}
